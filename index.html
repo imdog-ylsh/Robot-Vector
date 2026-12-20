@@ -1,0 +1,2647 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Robot Vector－向量機器人冒險</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 思源黑體與等寬字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 Tone.js 音效合成器 (無外部音檔依賴) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* 遊戲按鈕動態與發光效果 */
+        .btn-cyber {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+        .btn-cyber:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .btn-cyber:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        /* 向量卡片選中特效 */
+        .vector-card {
+            transition: all 0.2s ease;
+        }
+        .vector-card.selected {
+            ring: 3px;
+            border-color: #38bdf8;
+            background-color: rgba(56, 189, 248, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+        }
+        /* 畫布容器與格線背景 */
+        #canvas-container {
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.6);
+        }
+        /* 彈出視窗動畫 */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .modal-animate {
+            animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col select-none">
+
+    <!-- 頂部導覽列與教師控制項 -->
+    <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-4 py-1.5 sm:py-2.5 flex items-center justify-between gap-2 shrink-0 z-30 backdrop-blur-md">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/30 shrink-0">
+                <i class="fa-solid fa-robot text-base sm:text-lg"></i>
+            </div>
+            <div class="truncate">
+                <h1 class="font-black text-sm sm:text-lg tracking-wide bg-gradient-to-r from-cyan-300 to-blue-400 bg-clip-text text-transparent truncate">
+                    Robot Vector <span class="text-slate-300 font-bold text-xs sm:text-base hidden xs:inline">向量機器人冒險</span>
+                </h1>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <!-- 教師模式：顯示向量座標開關 -->
+            <label class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-750 border border-slate-700 px-2.5 py-1.5 rounded-xl cursor-pointer transition text-xs sm:text-sm">
+                <input type="checkbox" id="toggle-coords" class="accent-cyan-400 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer" checked>
+                <span class="text-slate-200 font-medium"><i class="fa-solid fa-compass text-cyan-400 mr-1"></i>座標</span>
+            </label>
+
+            <!-- 音效開關 -->
+            <button id="btn-sound" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 transition" title="切換音效">
+                <i class="fa-solid fa-volume-high text-xs sm:text-sm"></i>
+            </button>
+
+            <!-- 全螢幕切換按鈕 -->
+            <button id="btn-fullscreen" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 transition" title="切換全螢幕">
+                <i class="fa-solid fa-expand text-xs sm:text-sm"></i>
+            </button>
+
+            <!-- 進度備份與還原按鈕 -->
+            <button id="btn-backup" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-amber-300 transition" title="進度備份與還原">
+                <i class="fa-solid fa-cloud-arrow-up text-xs sm:text-sm"></i>
+            </button>
+
+            <!-- 關卡選單按鈕 -->
+            <button id="btn-open-levels" class="btn-cyber bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-map"></i>
+                <span>關卡</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要遊戲工作區：手機版上下分區，桌機/筆電版左右雙欄且完整貼合單一螢幕高度，投影不截斷 -->
+    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto p-2 sm:p-3 lg:p-3.5 flex flex-col lg:grid lg:grid-cols-12 gap-2 sm:gap-3 lg:gap-4 overflow-hidden">
+        
+        <!-- 上半部 / 左側：精簡任務列與直角座標平面地圖 (筆電版自動填滿剩餘高度，確保完整顯示) -->
+        <section class="h-[52%] lg:h-full lg:col-span-7 flex flex-col gap-1.5 sm:gap-2.5 min-h-0">
+            
+            <!-- 任務資訊儀表板 (手機版單行精簡顯示，筆電版緊湊清晰不佔過多高度) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl sm:rounded-2xl px-3 py-1.5 sm:p-3 shadow-xl shrink-0">
+                <div class="flex items-center justify-between gap-2 lg:mb-1.5">
+                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <span id="ui-stage-badge" class="hidden sm:inline-block px-2 py-0.5 rounded-lg text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
+                            第一階段：認識向量
+                        </span>
+                        <h2 id="ui-level-title" class="font-bold text-xs sm:text-base lg:text-lg text-white truncate">1-1 初次啟動</h2>
+                        <button id="btn-toggle-desc" type="button" class="lg:hidden text-[11px] text-cyan-400 hover:text-cyan-300 px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 shrink-0" title="展開/收合任務說明">
+                            <i class="fa-solid fa-circle-info"></i> 題目
+                        </button>
+                    </div>
+
+                    <!-- 手機版精簡數據膠囊 + 桌機版分數 -->
+                    <div class="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm shrink-0 font-mono-code">
+                        <span class="lg:hidden text-amber-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i><span id="ui-coins-mobile">0/0</span></span>
+                        <span class="lg:hidden text-cyan-300 font-bold"><i class="fa-solid fa-shoe-prints mr-0.5"></i><span id="ui-steps-mobile">0/5</span></span>
+                        <span class="text-slate-400 hidden sm:inline">最高：<strong id="ui-high-score" class="text-amber-400">0</strong></span>
+                        <span class="text-slate-400 hidden lg:inline">預估：<strong id="ui-current-score" class="text-emerald-400">0</strong></span>
+                    </div>
+                </div>
+
+                <p id="ui-level-desc" class="hidden lg:block text-xs text-slate-300 mt-1.5 lg:mt-0 lg:mb-2 leading-snug">
+                    選擇下方的向量箭頭，引導機器人從起點移動到綠色傳送門終點。
+                </p>
+
+                <!-- 桌機版完整狀態數據膠囊列 -->
+                <div class="hidden lg:grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl py-1.5 px-2">
+                        <div class="text-[11px] text-slate-400">已收集金幣</div>
+                        <div class="font-bold text-sm text-amber-400 font-mono-code">
+                            <i class="fa-solid fa-coins mr-1"></i><span id="ui-coins-status">0 / 0</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl py-1.5 px-2">
+                        <div class="text-[11px] text-slate-400">指令步數上限</div>
+                        <div class="font-bold text-sm text-cyan-300 font-mono-code">
+                            <i class="fa-solid fa-shoe-prints mr-1"></i><span id="ui-steps-status">0 / 5</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl py-1.5 px-2">
+                        <div class="text-[11px] text-slate-400">最佳步數目標</div>
+                        <div class="font-bold text-sm text-purple-300 font-mono-code">
+                            <i class="fa-solid fa-trophy mr-1"></i><span id="ui-par-steps">2</span> 步
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 直角座標平面 Canvas 畫布區 (移除固定 aspect-square 限制，讓筆電螢幕自動伸縮貼合視窗不超出) -->
+            <div id="canvas-container" class="relative flex-1 w-full min-h-[190px] lg:min-h-0 rounded-xl sm:rounded-2xl border border-slate-700/80 overflow-hidden flex items-center justify-center">
+                <canvas id="game-canvas" class="w-full h-full block"></canvas>
+                
+                <!-- 座標與狀態浮動提示 -->
+                <div id="canvas-hud" class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-slate-900/85 backdrop-blur-sm border border-slate-700 px-2.5 py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono-code text-slate-300 pointer-events-none flex items-center gap-2 sm:gap-3">
+                    <span>位置: <strong id="hud-pos" class="text-cyan-400">(0, 0)</strong></span>
+                    <span class="text-slate-500">|</span>
+                    <span>終點: <strong id="hud-goal" class="text-emerald-400">(3, 2)</strong></span>
+                </div>
+
+                <!-- 模擬預覽切換按鈕 -->
+                <button id="btn-toggle-ghost" class="absolute top-2 right-2 sm:top-3 sm:right-3 bg-slate-900/85 hover:bg-slate-800 border border-slate-700 px-2.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs text-slate-300 flex items-center gap-1 transition" title="顯示/隱藏規劃路徑虛線">
+                    <i class="fa-solid fa-eye-slash text-slate-400"></i>
+                    <span>預覽: 關</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 下半部 / 右側：操作工作區 (筆電版同享完整視窗高度，內部獨立捲動不撐破視窗) -->
+        <section class="flex-1 min-h-0 lg:h-full lg:col-span-5 flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden">
+            
+            <!-- 手機版 3 分頁切換標籤列 (桌機版隱藏)：將「向量庫」、「向量實驗室」、「指令序列」獨立分開，每頁都有充裕空間 -->
+            <div id="mobile-tabs-bar" class="grid grid-cols-2 gap-1.5 lg:hidden shrink-0 bg-slate-900/95 p-1 rounded-xl border border-slate-800">
+                <button id="tab-btn-tools" type="button" class="py-2 px-2 rounded-lg text-xs font-bold bg-cyan-600 text-white flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-toolbox"></i>
+                    <span>向量庫</span>
+                </button>
+                <button id="tab-btn-lab" type="button" class="hidden py-2 px-2 rounded-lg text-xs font-bold bg-slate-800 text-purple-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-flask"></i>
+                    <span>向量實驗室</span>
+                </button>
+                <button id="tab-btn-seq" type="button" class="py-2 px-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-list-ol"></i>
+                    <span>指令序列</span>
+                    <span id="mobile-seq-badge" class="px-1.5 py-0.2 rounded-full bg-slate-950 text-emerald-400 font-mono-code text-[11px]">0</span>
+                </button>
+            </div>
+
+            <!-- 分頁 1 & 2 容器：桌機版同時顯示實驗室與向量庫；手機版依分頁獨立寬敞顯示 -->
+            <div id="panel-tools-wrapper" class="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+                <!-- 1. 向量實驗室 (手機切到「向量實驗室」分頁時寬敞展開；桌機版緊湊常駐顯示不擠壓下方向量庫) -->
+                <div id="vector-lab-panel" class="hidden lg:block bg-slate-900/90 border border-slate-800 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 shadow-xl shrink-0">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-flask text-purple-400"></i>
+                            <span>向量運算實驗室</span>
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <span id="lab-hint" class="text-[11px] text-slate-400">點選向量進行運算</span>
+                            <button id="btn-show-tutorial" class="text-sm text-cyan-400 hover:text-cyan-300 p-0.5" title="查看操作說明">
+                                <i class="fa-solid fa-circle-question"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="lab-buttons-grid" class="grid grid-cols-3 gap-1.5">
+                        <button id="btn-op-reverse" class="hidden btn-cyber bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1" disabled>
+                            <i class="fa-solid fa-arrows-left-right text-indigo-400"></i>
+                            <span>反向 (-v)</span>
+                        </button>
+
+                        <button id="btn-op-add" class="hidden btn-cyber bg-fuchsia-950/80 hover:bg-fuchsia-900 border border-fuchsia-700/70 text-fuchsia-200 py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1" disabled>
+                            <i class="fa-solid fa-plus text-fuchsia-400"></i>
+                            <span>合成 (+)</span>
+                        </button>
+
+                        <button id="btn-op-scale" class="hidden btn-cyber bg-amber-950/80 hover:bg-amber-900 border border-amber-700/70 text-amber-200 py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1" disabled>
+                            <i class="fa-solid fa-up-right-and-down-left-from-center text-amber-400"></i>
+                            <span>伸縮 (kv)</span>
+                        </button>
+                    </div>
+
+                    <div id="scale-drawer" class="hidden mt-2 pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                            <span class="text-xs text-slate-300 shrink-0">倍率 <span class="font-mono-code text-amber-400">k</span>：</span>
+                            <div id="scale-options" class="flex items-center gap-1.5 shrink-0"></div>
+                        </div>
+                        <button id="btn-close-scale" class="text-slate-400 hover:text-white p-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+
+                <!-- 2. 可用向量箭頭工具區 (保障最小可視高度，確保開啟向量實驗室後依然清楚看見所有向量卡片) -->
+                <div id="vector-inventory-box" class="bg-slate-900/90 border border-slate-800 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 shadow-xl flex-1 min-h-[145px] lg:min-h-[165px] flex flex-col">
+                    <div class="flex items-center justify-between mb-1.5 shrink-0">
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-toolbox text-cyan-400"></i>
+                            <span>可用向量庫</span>
+                        </h3>
+                        <span class="text-[11px] text-slate-400">點卡片預覽 / 按「+ 加入」</span>
+                    </div>
+                    
+                    <div id="vector-inventory" class="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+                        <!-- 由 JS 動態渲染向量卡片 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分頁 3：機器人指令序列區 (手機版切到第 3 頁時顯示，桌機版永遠顯示並適度分配高度) -->
+            <div id="panel-seq-wrapper" class="hidden lg:flex lg:max-h-[34%] flex-1 min-h-[110px] bg-slate-900/90 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-3 shadow-xl flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-1.5 shrink-0">
+                    <h3 class="font-bold text-xs sm:text-sm text-slate-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-ol text-emerald-400"></i>
+                        <span>移動指令序列</span>
+                    </h3>
+                    <button id="btn-clear-seq" class="text-xs text-rose-400 hover:text-rose-300 font-medium px-2.5 py-1 rounded-lg bg-rose-950/30 hover:bg-rose-950/60 transition">
+                        <i class="fa-solid fa-trash-can mr-1"></i>清除全部
+                    </button>
+                </div>
+
+                <div id="command-sequence" class="flex-1 min-h-0 space-y-2 overflow-y-auto overscroll-contain touch-pan-y pr-1 bg-slate-950/50 rounded-xl p-2.5 border border-slate-800/80" style="-webkit-overflow-scrolling: touch;">
+                    <div class="text-center text-slate-500 text-xs py-6">尚未加入任何向量指令</div>
+                </div>
+            </div>
+
+            <!-- 底部固定控制按鈕列 (加大觸控高度，好按不誤觸) -->
+            <div class="grid grid-cols-2 gap-2.5 shrink-0 bg-slate-900/95 border border-slate-800 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-xl">
+                <button id="btn-reset-run" class="btn-cyber bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>重新規劃</span>
+                </button>
+                <button id="btn-execute" class="btn-cyber bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black py-2.5 px-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25">
+                    <i class="fa-solid fa-play"></i>
+                    <span>執行任務</span>
+                </button>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 數學動畫視覺化浮層 Modal (用於展示反向與向量合成的幾何過程) -->
+    <div id="math-anim-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl modal-animate">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="anim-modal-title" class="font-bold text-lg text-cyan-300 flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>向量幾何轉換</span>
+                </h3>
+            </div>
+            <div class="bg-slate-950 rounded-xl border border-slate-800 p-2 mb-3">
+                <canvas id="math-anim-canvas" class="w-full h-56 block"></canvas>
+            </div>
+            <p id="anim-modal-desc" class="text-sm text-slate-300 mb-4 leading-relaxed text-center font-medium"></p>
+            <button id="btn-confirm-anim" class="btn-cyber w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 rounded-xl text-sm">
+                將新向量加入工具庫
+            </button>
+        </div>
+    </div>
+
+    <!-- 新能力解鎖操作教學 Modal -->
+    <div id="tutorial-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-2xl max-w-md w-full p-6 shadow-2xl modal-animate">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="tut-icon" class="w-12 h-12 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center text-2xl shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-bold text-cyan-400 tracking-wider uppercase">新能力解鎖教學</span>
+                    <h3 id="tut-title" class="text-lg font-black text-white">向量操作說明</h3>
+                </div>
+            </div>
+            <div id="tut-body" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-5 text-sm text-slate-200 space-y-2.5 leading-relaxed">
+                <!-- 動態填入步驟教學 -->
+            </div>
+            <button id="btn-close-tutorial" class="btn-cyber w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2.5 rounded-xl text-sm">
+                我學會了，開始挑戰！
+            </button>
+        </div>
+    </div>
+
+    <!-- 關卡結算與教學回饋 Modal -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl modal-animate text-center">
+            <div id="result-icon" class="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center text-3xl shadow-lg">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 id="result-title" class="text-2xl font-black text-white mb-1">任務完成！</h2>
+            <p id="result-subtitle" class="text-sm text-slate-400 mb-4">機器人成功抵達目標傳送門</p>
+
+            <!-- 星級評價 -->
+            <div id="result-stars" class="flex justify-center gap-2 text-2xl text-amber-400 mb-4">
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+            </div>
+
+            <!-- 數據統計卡片 -->
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 mb-4 text-left space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">收集金幣：</span>
+                    <span id="res-coins" class="font-bold text-amber-400 font-mono-code">2 / 2</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">使用向量箭頭：</span>
+                    <span id="res-steps" class="font-bold text-cyan-300 font-mono-code">3 個 (最佳: 2 個)</span>
+                </div>
+                <div class="flex justify-between border-t border-slate-800 pt-2">
+                    <span class="text-slate-300 font-bold">本關總得分：</span>
+                    <span id="res-score" class="font-black text-lg text-emerald-400 font-mono-code">1200 分</span>
+                </div>
+            </div>
+
+            <!-- 數學老師學習回饋框 -->
+            <div class="bg-blue-950/40 border border-blue-800/60 rounded-xl p-3 mb-5 text-left flex items-start gap-2.5">
+                <i class="fa-solid fa-chalkboard-user text-cyan-400 mt-0.5 text-base"></i>
+                <p id="res-feedback" class="text-xs sm:text-sm text-blue-100 leading-relaxed">
+                    太棒了！你精準運用了向量的平移特性抵達終點。
+                </p>
+            </div>
+
+            <!-- 結算按鈕列 -->
+            <div class="grid grid-cols-2 gap-3">
+                <button id="btn-retry-level" class="btn-cyber bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold py-2.5 rounded-xl text-sm">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>再挑戰一次
+                </button>
+                <button id="btn-next-level" class="btn-cyber bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2.5 rounded-xl text-sm">
+                    下一關 <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 關卡選擇選單 Modal -->
+    <div id="levels-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl modal-animate">
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-cyan-400"></i>
+                        <span>選擇教學關卡 (共 24 關)</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">循序漸進掌握高中數學平面向量核心概念</p>
+                </div>
+                <button id="btn-close-levels" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div id="levels-grid-container" class="p-4 sm:p-5 overflow-y-auto space-y-6">
+                <!-- 由 JS 動態生成五大階段共 20 個關卡 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 全破終極總結算 Modal (第 24 關通關後判斷是否全 3 星) -->
+    <div id="grand-finale-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-500/60 rounded-2xl max-w-md w-full p-6 shadow-2xl modal-animate text-center">
+            <div id="finale-icon" class="w-20 h-20 rounded-2xl mx-auto mb-4 flex items-center justify-center text-4xl bg-amber-500/20 text-amber-400 border border-amber-400/50 shadow-lg shadow-amber-500/20">
+                <i class="fa-solid fa-crown"></i>
+            </div>
+            <h2 id="finale-title" class="text-2xl font-black text-white mb-2">恭喜完成全部 24 個關卡！</h2>
+            <p id="finale-desc" class="text-sm text-slate-300 mb-5 leading-relaxed">
+                你已經掌握了平面向量的所有核心操作！
+            </p>
+            <div id="finale-stats" class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 mb-5 text-left space-y-2 text-sm">
+                <!-- 動態填入全破統計 -->
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="btn-finale-levels" type="button" class="btn-cyber bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-sm">
+                    <i class="fa-solid fa-star mr-1"></i>查看關卡星數
+                </button>
+                <button id="btn-finale-close" type="button" class="btn-cyber bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold py-2.5 rounded-xl text-sm">
+                    留在本關自由探索
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 進度備份與還原 Modal -->
+    <div id="backup-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl modal-animate">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-lg text-amber-300 flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>學習進度備份與還原</span>
+                </h3>
+                <button id="btn-close-backup" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed">
+                系統會自動記憶你的最新進度。若需要更換手機或重新掃描 QR Code，可先複製下方的專屬進度代碼保存！
+            </p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">目前進度代碼（點選複製保存）：</label>
+                    <div class="flex gap-2">
+                        <input id="input-backup-code" type="text" readonly class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-cyan-300 focus:outline-none">
+                        <button id="btn-copy-backup" type="button" class="btn-cyber bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs shrink-0">
+                            <i class="fa-solid fa-copy mr-1"></i>複製
+                        </button>
+                    </div>
+                </div>
+                <div class="border-t border-slate-800 pt-3">
+                    <label class="block text-xs font-bold text-slate-400 mb-1">貼上舊進度代碼還原：</label>
+                    <div class="flex gap-2">
+                        <input id="input-restore-code" type="text" placeholder="貼上 RV-... 代碼" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-white focus:border-amber-400 focus:outline-none">
+                        <button id="btn-apply-restore" type="button" class="btn-cyber bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs shrink-0">
+                            還原
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 輕量浮動提示條 (取代 alert) -->
+    <div id="toast-msg" class="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-800/95 border border-cyan-500/50 text-cyan-200 px-4 py-2 rounded-xl shadow-xl text-xs sm:text-sm font-medium z-50 hidden pointer-events-none flex items-center gap-2 backdrop-blur-md">
+        <i class="fa-solid fa-circle-info text-cyan-400"></i>
+        <span id="toast-text">提示訊息</span>
+    </div>
+
+<script>
+// 1. 關卡資料庫 (24 關，分為 6 個階段，每階段 4 關)
+// 結構與遊戲引擎分離，方便教師日後擴充或修改題目
+// hint: 學生在該關連續失敗 3 次後才會顯示的過關提示
+const LEVELS_DATA = [
+    // ================= 第一階段：直接使用預設向量 =================
+    {
+        id: 1, stage: 1, stageName: "第一階段：認識向量",
+        title: "1-1 能量啟動",
+        desc: "選擇下方的向量箭頭排入指令序列，引導機器人從起點抵達綠色傳送門。",
+        hint: "觀察起點 (0,0) 到終點 (3,2) 需要向右 3 格、向上 2 格，依序加入向量 a 與向量 b 即可。",
+        gridRange: { minX: -1, maxX: 5, minY: -1, maxY: 4 },
+        start: { x: 0, y: 0 },
+        goal: { x: 3, y: 2 },
+        coins: [{ x: 3, y: 0 }],
+        maxSteps: 8,
+        parSteps: 2,
+        abilities: { reverse: false, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 3, dy: 0, color: '#38bdf8' },
+            { id: 'v2', name: 'b', dx: 0, dy: 2, color: '#a855f7' }
+        ]
+    },
+    {
+        id: 2, stage: 1, stageName: "第一階段：認識向量",
+        title: "1-2 轉角補給站",
+        desc: "地圖上散落了兩枚金幣，試著調整不同指令的先後順序，看看路線會有什麼變化！",
+        hint: "先走向量 u=(0,3) 往上拿到 (1,3) 的金幣，再走向量 v=(3,0) 拿到 (4,3) 的金幣，最後往下走 w=(0,-2)。",
+        gridRange: { minX: -1, maxX: 6, minY: -1, maxY: 5 },
+        start: { x: 1, y: 0 },
+        goal: { x: 4, y: 1 },
+        coins: [{ x: 1, y: 3 }, { x: 4, y: 3 }],
+        maxSteps: 8,
+        parSteps: 3,
+        abilities: { reverse: false, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 0, dy: 3, color: '#38bdf8' },
+            { id: 'v2', name: 'v', dx: 3, dy: 0, color: '#f43f5e' },
+            { id: 'v3', name: 'w', dx: 0, dy: -2, color: '#fbbf24' }
+        ]
+    },
+    {
+        id: 3, stage: 1, stageName: "第一階段：認識向量",
+        title: "1-3 對角線捷徑",
+        desc: "斜向向量可以同時改變水平與鉛直位置，觀察斜向移動時會經過哪些格子。",
+        hint: "斜向量 p=(3,2) 會直接從 (0,0) 飛越至 (3,2)，接著再走 q=(-1,2) 就能抵達 (2,4)。",
+        gridRange: { minX: -2, maxX: 5, minY: -1, maxY: 5 },
+        start: { x: 0, y: 0 },
+        goal: { x: 2, y: 4 },
+        coins: [{ x: 3, y: 2 }],
+        maxSteps: 8,
+        parSteps: 2,
+        abilities: { reverse: false, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'p', dx: 3, dy: 2, color: '#34d399' },
+            { id: 'v2', name: 'q', dx: -1, dy: 2, color: '#a855f7' },
+            { id: 'v3', name: 'r', dx: 2, dy: 0, color: '#64748b' }
+        ]
+    },
+    {
+        id: 4, stage: 1, stageName: "第一階段：認識向量",
+        title: "1-4 象限穿梭",
+        desc: "運用正負分量組合出精準路徑，把兩枚金幣全部帶走並抵達終點。",
+        hint: "從 (-2,-1) 先走 a=(4,2) 穿過金幣 (0,0) 到達 (2,1)，再走 b=(-1,2) 抵達終點 (1,3)，別忘了另一枚金幣在 (-2,1) 可先走 c=(0,2) 再調整順序。",
+        gridRange: { minX: -4, maxX: 4, minY: -3, maxY: 4 },
+        start: { x: -2, y: -1 },
+        goal: { x: 1, y: 3 },
+        coins: [{ x: -2, y: 1 }, { x: 0, y: 2 }],
+        maxSteps: 8,
+        parSteps: 3,
+        abilities: { reverse: false, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 0, dy: 2, color: '#38bdf8' },
+            { id: 'v2', name: 'b', dx: 4, dy: 2, color: '#ec4899' },
+            { id: 'v3', name: 'c', dx: -1, dy: 0, color: '#f59e0b' }
+        ]
+    },
+
+    // ================= 第二階段：解鎖反向向量功能 =================
+    {
+        id: 5, stage: 2, stageName: "第二階段：反向向量 (-v)",
+        title: "2-1 折返跑測試",
+        desc: "工具庫裡只有往右上方的向量，但終點卻在左下方！試試看新解鎖的實驗室工具吧。",
+        hint: "在向量庫點選 a=(3,2)，點擊實驗室的「反向 (-v)」產生 (-3,-2)，加入序列即可從 (2,1) 回到 (-1,-1)。",
+        tutorialKey: "reverse",
+        gridRange: { minX: -3, maxX: 4, minY: -3, maxY: 4 },
+        start: { x: 2, y: 1 },
+        goal: { x: -1, y: -1 },
+        coins: [{ x: 2, y: 1 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 3, dy: 2, color: '#38bdf8' }
+        ]
+    },
+    {
+        id: 6, stage: 2, stageName: "第二階段：反向向量 (-v)",
+        title: "2-2 雙向迴廊",
+        desc: "先向前收集金幣，再透過反方向移動前往另一側的傳送門。",
+        hint: "先走 u=(2,2) 從 (0,0) 拿到 (2,2) 的金幣，接著將 u 反向成 (-2,-2) 走兩次（或搭配 v=(-3,1)）前往 (-1,3)。",
+        gridRange: { minX: -3, maxX: 4, minY: -2, maxY: 5 },
+        start: { x: 0, y: 0 },
+        goal: { x: -1, y: 3 },
+        coins: [{ x: 2, y: 2 }],
+        maxSteps: 8,
+        parSteps: 2,
+        abilities: { reverse: true, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 2, dy: 2, color: '#38bdf8' },
+            { id: 'v2', name: 'v', dx: 3, dy: -1, color: '#a855f7' }
+        ]
+    },
+    {
+        id: 7, stage: 2, stageName: "第二階段：反向向量 (-v)",
+        title: "2-3 鏡像路徑",
+        desc: "利用正向量與反向量的對稱關係，規劃出一條能搜刮所有金幣的折線。",
+        hint: "將 a=(3,-1) 反向得 (-3,1)，從 (1,-2) 走到 (-2,-1) 拿第一枚金幣；再走 b=(1,3) 到 (-1,2) 拿第二枚金幣；最後走 a=(3,-1) 抵達 (2,1)。",
+        gridRange: { minX: -4, maxX: 4, minY: -3, maxY: 4 },
+        start: { x: 1, y: -2 },
+        goal: { x: 2, y: 1 },
+        coins: [{ x: -2, y: -1 }, { x: -1, y: 2 }],
+        maxSteps: 8,
+        parSteps: 3,
+        abilities: { reverse: true, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 3, dy: -1, color: '#f43f5e' },
+            { id: 'v2', name: 'b', dx: 1, dy: 3, color: '#10b981' }
+        ]
+    },
+    {
+        id: 8, stage: 2, stageName: "第二階段：反向向量 (-v)",
+        title: "2-4 迴旋鏢任務",
+        desc: "終點就在起點附近，但兩枚金幣散落在遠處，思考如何去而復返！",
+        hint: "1. 走 p=(2,3) 到 (0,2) 拿金幣；2. 走 q=(3,-1) 到 (3,1) 拿金幣；3. 走 -p=(-2,-3) 到 (1,-2)；4. 走 -q=(-3,1) 回到 (-2,-1)；5. 最後走 r=(0,1) 抵達終點 (-2,0)！",
+        gridRange: { minX: -4, maxX: 5, minY: -3, maxY: 4 },
+        start: { x: -2, y: -1 },
+        goal: { x: -2, y: 0 },
+        coins: [{ x: 0, y: 2 }, { x: 3, y: 1 }],
+        maxSteps: 9,
+        parSteps: 5,
+        abilities: { reverse: true, add: false, scale: false },
+        vectors: [
+            { id: 'v1', name: 'p', dx: 2, dy: 3, color: '#38bdf8' },
+            { id: 'v2', name: 'q', dx: 3, dy: -1, color: '#fbbf24' },
+            { id: 'v3', name: 'r', dx: 0, dy: 1, color: '#a855f7' }
+        ]
+    },
+
+    // ================= 第三階段：解鎖向量合成能力 =================
+    {
+        id: 9, stage: 3, stageName: "第三階段：向量合成 (u+v)",
+        title: "3-1 直線穿越",
+        desc: "金幣位於斜線正中央，如果分兩步走會繞過去，試試看把兩個向量合體成一條斜線！",
+        hint: "同時選取 a=(4,0) 與 b=(0,2)，點擊「合成 (+)」產生 (4,2)，就能從 (0,0) 直線穿過金幣 (2,1) 抵達 (4,2)。",
+        tutorialKey: "add",
+        gridRange: { minX: -1, maxX: 5, minY: -1, maxY: 4 },
+        start: { x: 0, y: 0 },
+        goal: { x: 4, y: 2 },
+        coins: [{ x: 2, y: 1 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 4, dy: 0, color: '#38bdf8' },
+            { id: 'v2', name: 'b', dx: 0, dy: 2, color: '#a855f7' }
+        ]
+    },
+    {
+        id: 10, stage: 3, stageName: "第三階段：向量合成 (u+v)",
+        title: "3-2 平行四邊形法則",
+        desc: "將兩個斜向量首尾相接合成新方向，以最少步數貫穿兩枚金幣。",
+        hint: "選取 u=(2,1) 與 v=(2,3) 合成出 (4,4)，從 (-1,-1) 出發一舉穿過 (1,1) 與 (3,3) 直達終點！",
+        gridRange: { minX: -2, maxX: 5, minY: -2, maxY: 5 },
+        start: { x: -1, y: -1 },
+        goal: { x: 3, y: 3 },
+        coins: [{ x: 1, y: 1 }, { x: 2, y: 2 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: false },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 2, dy: 1, color: '#34d399' },
+            { id: 'v2', name: 'v', dx: 2, dy: 3, color: '#ec4899' }
+        ]
+    },
+    {
+        id: 11, stage: 3, stageName: "第三階段：向量合成 (u+v)",
+        title: "3-3 雙重合成術",
+        desc: "先利用反向取得負向量，再與其他向量合成出關鍵的對角線路徑！",
+        hint: "1. 將 b=(0,2) 反向得 -b=(0,-2)，與 a=(4,0) 合成出 (4,-2)，從 (-2,3) 穿過金幣 (0,2) 到達 (2,1)；2. 再走 b=(0,2) 抵達終點 (2,3)！",
+        gridRange: { minX: -3, maxX: 4, minY: -1, maxY: 5 },
+        start: { x: -2, y: 3 },
+        goal: { x: 2, y: 3 },
+        coins: [{ x: 0, y: 2 }, { x: 2, y: 1 }],
+        maxSteps: 8,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: false },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 4, dy: 0, color: '#38bdf8' },
+            { id: 'v2', name: 'b', dx: 0, dy: 2, color: '#f59e0b' }
+        ]
+    },
+    {
+        id: 12, stage: 3, stageName: "第三階段：向量合成 (u+v)",
+        title: "3-4 三向量大合體",
+        desc: "可以一次勾選三個向量進行連加合成，找出最精簡的兩步連擊路線！",
+        hint: "1. 將 p=(2,1)、q=(1,2)、r=(1,1) 三個一起合成出 (4,4)，從 (-2,-2) 穿過金幣 (0,0) 到達 (2,2)；2. 再用 -p=(-2,-1) 與 q=(1,2) 合成 (-1,1) 穿過金幣 (1,3) 到達終點 (0,4)！",
+        gridRange: { minX: -3, maxX: 4, minY: -3, maxY: 5 },
+        start: { x: -2, y: -2 },
+        goal: { x: 0, y: 4 },
+        coins: [{ x: 0, y: 0 }, { x: 1, y: 3 }],
+        maxSteps: 8,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: false },
+        vectors: [
+            { id: 'v1', name: 'p', dx: 2, dy: 1, color: '#38bdf8' },
+            { id: 'v2', name: 'q', dx: 1, dy: 2, color: '#a855f7' },
+            { id: 'v3', name: 'r', dx: 1, dy: 1, color: '#10b981' }
+        ]
+    },
+
+    // ================= 第四階段：解鎖調整向量長度功能 =================
+    {
+        id: 13, stage: 4, stageName: "第四階段：長度伸縮 (kv)",
+        title: "4-1 能量倍增",
+        desc: "方向完全正確，但步幅太短了！試試看新解鎖的長度伸縮功能。",
+        hint: "點選 a=(2,1)，點擊「伸縮 (kv)」並選擇 3 倍，產生 (6,3)，一步就能穿過兩枚金幣抵達終點！",
+        tutorialKey: "scale",
+        gridRange: { minX: -1, maxX: 7, minY: -1, maxY: 5 },
+        start: { x: 0, y: 0 },
+        goal: { x: 6, y: 3 },
+        coins: [{ x: 2, y: 1 }, { x: 4, y: 2 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 2, dy: 1, color: '#fbbf24' }
+        ]
+    },
+    {
+        id: 14, stage: 4, stageName: "第四階段：長度伸縮 (kv)",
+        title: "4-2 精準微調",
+        desc: "原本的向量太長會衝過頭，試著將向量等比例縮小！",
+        hint: "點選 u=(4,2)，使用「伸縮 (kv)」縮小為 1/2 倍得到 (2,1)，即可從 (1,1) 精準停在終點 (3,2)。",
+        gridRange: { minX: -1, maxX: 6, minY: -1, maxY: 5 },
+        start: { x: 1, y: 1 },
+        goal: { x: 3, y: 2 },
+        coins: [{ x: 3, y: 2 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 4, dy: 2, color: '#38bdf8' }
+        ]
+    },
+    {
+        id: 15, stage: 4, stageName: "第四階段：長度伸縮 (kv)",
+        title: "4-3 比例與合成",
+        desc: "先調整單一向量的長度，再與另一個向量合成，打造專屬的斜向軌道。",
+        hint: "1. 將 a=(6,0) 縮小 1/3 倍得 (2,0)；2. 將 b=(0,2) 放大 2 倍得 (0,4)；3. 將 (2,0) 與 (0,4) 合成出 (2,4)，從 (-1,-1) 穿過金幣 (0,1) 抵達 (1,3)！",
+        gridRange: { minX: -2, maxX: 5, minY: -2, maxY: 5 },
+        start: { x: -1, y: -1 },
+        goal: { x: 1, y: 3 },
+        coins: [{ x: 0, y: 1 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 6, dy: 0, color: '#ec4899' },
+            { id: 'v2', name: 'b', dx: 0, dy: 2, color: '#34d399' }
+        ]
+    },
+    {
+        id: 16, stage: 4, stageName: "第四階段：長度伸縮 (kv)",
+        title: "4-4 逆向縮放試煉",
+        desc: "終點在反方向，且距離既不是原向量的 1 倍也不是整數倍！",
+        hint: "將 w=(6,-3) 反向得 (-6,3)，再縮放 2/3 倍得到 (-4,2)（或縮放 1/3 倍得 (-2,1) 走兩步），即可從 (2,0) 穿過金幣 (0,1) 抵達終點 (-2,2)！",
+        gridRange: { minX: -4, maxX: 4, minY: -2, maxY: 4 },
+        start: { x: 2, y: 0 },
+        goal: { x: -2, y: 2 },
+        coins: [{ x: 0, y: 1 }],
+        maxSteps: 8,
+        parSteps: 1,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'w', dx: 6, dy: -3, color: '#a855f7' }
+        ]
+    },
+
+    // ================= 第五階段：綜合挑戰（含干擾向量） =================
+    {
+        id: 17, stage: 5, stageName: "第五階段：綜合挑戰",
+        title: "5-1 迷霧訊號",
+        desc: "工具庫中混入了干擾向量，仔細計算座標位移，挑出真正有用的基底組合！",
+        hint: "d=(3,-2) 是干擾項！1. 走 a=(2,2) 從 (-2,-1) 穿過金幣 (-1,0) 到達 (0,1)；2. 將 b=(4,0) 縮小 1/2 倍得 (2,0) 走到終點 (2,1)。",
+        gridRange: { minX: -3, maxX: 4, minY: -3, maxY: 4 },
+        start: { x: -2, y: -1 },
+        goal: { x: 2, y: 1 },
+        coins: [{ x: -1, y: 0 }, { x: 0, y: 1 }],
+        maxSteps: 9,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 2, dy: 2, color: '#38bdf8' },
+            { id: 'v2', name: 'b', dx: 4, dy: 0, color: '#10b981' },
+            { id: 'v3', name: 'd', dx: 3, dy: -2, color: '#64748b' }
+        ]
+    },
+    {
+        id: 18, stage: 5, stageName: "第五階段：綜合挑戰",
+        title: "5-2 線性組合偵探",
+        desc: "運用兩個不平行的向量進行線性組合，避開干擾項並收集兩枚金幣。",
+        hint: "d=(3,-1) 是干擾項！1. 將 e1=(2,1) 反向得 (-2,-1)，與 e2=(1,3) 合成出 (-1,2)，從 (1,-1) 走到金幣 (0,1)；2. 再走一次 (-1,2) 抵達終點 (-1,3)！",
+        gridRange: { minX: -3, maxX: 4, minY: -2, maxY: 4 },
+        start: { x: 1, y: -1 },
+        goal: { x: -1, y: 3 },
+        coins: [{ x: 0, y: 1 }],
+        maxSteps: 9,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'e1', dx: 2, dy: 1, color: '#38bdf8' },
+            { id: 'v2', name: 'e2', dx: 1, dy: 3, color: '#ec4899' },
+            { id: 'v3', name: 'd', dx: 3, dy: -1, color: '#64748b' }
+        ]
+    },
+    {
+        id: 19, stage: 5, stageName: "第五階段：綜合挑戰",
+        title: "5-3 雙折線三星陣",
+        desc: "三枚金幣排成兩段斜線，只需兩步完美向量就能全部橫掃！",
+        hint: "d=(-2,3) 是干擾項！1. 直接走 a=(4,4) 從 (-3,-2) 穿過金幣 (-1,0) 與 (1,2)；2. 將 c=(0,2) 反向得 (0,-2)，與 b=(2,0) 合成出 (2,-2)，從 (1,2) 穿過金幣 (2,1) 抵達終點 (3,0)！",
+        gridRange: { minX: -4, maxX: 4, minY: -3, maxY: 4 },
+        start: { x: -3, y: -2 },
+        goal: { x: 3, y: 0 },
+        coins: [{ x: -1, y: 0 }, { x: 1, y: 2 }, { x: 2, y: 1 }],
+        maxSteps: 9,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 4, dy: 4, color: '#34d399' },
+            { id: 'v2', name: 'b', dx: 2, dy: 0, color: '#38bdf8' },
+            { id: 'v3', name: 'c', dx: 0, dy: 2, color: '#fbbf24' },
+            { id: 'v4', name: 'd', dx: -2, dy: 3, color: '#64748b' }
+        ]
+    },
+    {
+        id: 20, stage: 5, stageName: "第五階段：綜合挑戰",
+        title: "5-4 向量大師考驗",
+        desc: "結合反向、縮放與合成，在有限步數內以最俐落的路線征服全場！",
+        hint: "d=(2,-3) 是干擾項！1. 將 u=(4,2) 縮小 1/2 倍得 (2,1)，從 (-3,-2) 走到金幣 (-1,-1)；2. 將 v=(0,6) 縮小 2/3 倍得 (0,4)，與 (2,1) 合成出 (2,5)，從 (-1,-1) 穿過金幣 (1,4) 到達 (1,4)；3. 走 (2,1) 抵達終點 (3,5)！",
+        gridRange: { minX: -4, maxX: 4, minY: -3, maxY: 6 },
+        start: { x: -3, y: -2 },
+        goal: { x: 3, y: 5 },
+        coins: [{ x: -1, y: -1 }, { x: 1, y: 4 }],
+        maxSteps: 10,
+        parSteps: 3,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 4, dy: 2, color: '#38bdf8' },
+            { id: 'v2', name: 'v', dx: 0, dy: 6, color: '#a855f7' },
+            { id: 'v3', name: 'd', dx: 2, dy: -3, color: '#f43f5e' }
+        ]
+    },
+
+    // ================= 第六階段：斜向基底終極挑戰（無水平/垂直向量） =================
+    {
+        id: 21, stage: 6, stageName: "第六階段：斜向基底挑戰",
+        title: "6-1 純斜向線性組合",
+        desc: "本階段完全不提供任何水平或垂直向量！必須透過斜向量的線性組合才能湊出目標位移。",
+        hint: "d=(-2,3) 是干擾項！1. 直接走 u=(3,1) 從 (-2,-2) 走到金幣 (1,-1)；2. 將 u=(3,1) 與 v=(1,3) 合成出 (4,4)，從 (1,-1) 穿過金幣 (3,1) 抵達終點 (5,3)！",
+        gridRange: { minX: -3, maxX: 6, minY: -3, maxY: 4 },
+        start: { x: -2, y: -2 },
+        goal: { x: 5, y: 3 },
+        coins: [{ x: 1, y: -1 }, { x: 3, y: 1 }],
+        maxSteps: 9,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 3, dy: 1, color: '#38bdf8' },
+            { id: 'v2', name: 'v', dx: 1, dy: 3, color: '#a855f7' },
+            { id: 'v3', name: 'd', dx: -2, dy: 3, color: '#64748b' }
+        ]
+    },
+    {
+        id: 22, stage: 6, stageName: "第六階段：斜向基底挑戰",
+        title: "6-2 消去鉛直分量",
+        desc: "金幣與終點排在水平線上，但手中只有斜向量，如何讓上下分量互相抵銷？",
+        hint: "d=(-3,-2) 是干擾項！1. 將 a=(2,6) 縮小 1/2 倍得 (1,3)；2. 將 (1,3) 與 b=(2,-3) 合成出純水平向量 (3,0)，走兩步從 (-3,1) 穿過金幣 (0,1) 抵達終點 (3,1)！",
+        gridRange: { minX: -4, maxX: 4, minY: -2, maxY: 5 },
+        start: { x: -3, y: 1 },
+        goal: { x: 3, y: 1 },
+        coins: [{ x: 0, y: 1 }],
+        maxSteps: 9,
+        parSteps: 2,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'a', dx: 2, dy: 6, color: '#34d399' },
+            { id: 'v2', name: 'b', dx: 2, dy: -3, color: '#fbbf24' },
+            { id: 'v3', name: 'd', dx: -3, dy: -2, color: '#64748b' }
+        ]
+    },
+    {
+        id: 23, stage: 6, stageName: "第六階段：斜向基底挑戰",
+        title: "6-3 逆向斜線折衝",
+        desc: "所有基底都是斜向量，且必須同時運用反向、伸縮與合成，才能在多象限間穿梭收集三枚金幣！",
+        hint: "d=(3,2) 是干擾項！1. 將 p=(4,-2) 反向得 (-4,2) 再縮放 1/2 倍得 (-2,1)，從 (3,-2) 走到金幣 (1,-1)；2. 將 (-4,2) 與 -q=(-1,-3) 合成得 (-5,-1)，從 (1,-1) 走到金幣 (-4,-2)；3. 走 q=(1,3) 穿過 (-3,1) 抵達 (-2,4)！",
+        gridRange: { minX: -5, maxX: 4, minY: -3, maxY: 5 },
+        start: { x: 3, y: -2 },
+        goal: { x: -2, y: 4 },
+        coins: [{ x: 1, y: -1 }, { x: -4, y: -2 }, { x: -3, y: 1 }],
+        maxSteps: 9,
+        parSteps: 3,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'p', dx: 4, dy: -2, color: '#38bdf8' },
+            { id: 'v2', name: 'q', dx: 1, dy: 3, color: '#ec4899' },
+            { id: 'v3', name: 'd', dx: 3, dy: 2, color: '#64748b' }
+        ]
+    },
+    {
+        id: 24, stage: 6, stageName: "第六階段：斜向基底挑戰",
+        title: "6-4 幾何大師最終試煉",
+        desc: "最高難度考驗！在完全沒有水平與垂直向量的條件下，解出通往三枚金幣與終點的完美線性組合。",
+        hint: "d=(-1,-4) 是干擾項！1. 將 u=(6,3) 縮放 1/3 倍得 (2,1)，從 (-4,-3) 走到金幣 (-2,-2)；2. 將 v=(-2,4) 縮放 1/2 倍得 (-1,2)，與 (2,1) 合成得 (1,3)，從 (-2,-2) 走到金幣 (-1,1)；3. 將 u=(6,3) 縮放 2/3 倍得 (4,2)，從 (-1,1) 穿過金幣 (1,2) 抵達終點 (3,3)！",
+        gridRange: { minX: -5, maxX: 5, minY: -4, maxY: 5 },
+        start: { x: -4, y: -3 },
+        goal: { x: 3, y: 3 },
+        coins: [{ x: -2, y: -2 }, { x: -1, y: 1 }, { x: 1, y: 2 }],
+        maxSteps: 10,
+        parSteps: 3,
+        abilities: { reverse: true, add: true, scale: true },
+        vectors: [
+            { id: 'v1', name: 'u', dx: 6, dy: 3, color: '#38bdf8' },
+            { id: 'v2', name: 'v', dx: -2, dy: 4, color: '#a855f7' },
+            { id: 'v3', name: 'd', dx: -1, dy: -4, color: '#f43f5e' }
+        ]
+    }
+];
+
+// 新能力操作教學資料
+const TUTORIALS_DATA = {
+    reverse: {
+        title: "解鎖能力：反向向量 (-v)",
+        icon: "fa-arrows-left-right",
+        steps: [
+            "<p><strong class='text-cyan-300'>數學定義：</strong>向量 <span class='font-mono-code'>-v</span> 與原向量 <span class='font-mono-code'>v</span> 的<strong>長度完全相同</strong>，但<strong>方向相反 180°</strong>（座標正負號相反）。</p>",
+            "<p><strong class='text-amber-300'>操作步驟：</strong></p><ol class='list-decimal list-inside space-y-1 text-slate-300'><li>在下方「可用向量庫」<strong>點選一張向量卡片</strong>（卡片會亮起外框）。</li><li>點擊實驗室中的 <span class='text-indigo-300 font-bold'>「反向向量 (-v)」</span> 按鈕。</li><li>觀看幾何翻轉動畫後，按下確認即可將新向量加入工具庫！</li></ol>"
+        ]
+    },
+    add: {
+        title: "解鎖能力：向量合成 (u + v)",
+        icon: "fa-plus",
+        steps: [
+            "<p><strong class='text-cyan-300'>數學定義：</strong>將兩個或多個向量<strong>首尾相接</strong>，從起點連到終點的直線位移就是合成向量 <span class='font-mono-code'>(x₁+x₂, y₁+y₂)</span>。</p>",
+            "<p><strong class='text-amber-300'>操作步驟：</strong></p><ol class='list-decimal list-inside space-y-1 text-slate-300'><li>在向量庫中<strong>依序點選 2 個或以上的向量卡片</strong>（可同時多選）。</li><li>點擊實驗室中的 <span class='text-fuchsia-300 font-bold'>「向量合成 (u+v)」</span> 按鈕。</li><li>系統會展示首尾相接的幾何過程，確認後即可獲得合體後的直線向量！</li></ol>"
+        ]
+    },
+    scale: {
+        title: "解鎖能力：長度伸縮 (kv)",
+        icon: "fa-up-right-and-down-left-from-center",
+        steps: [
+            "<p><strong class='text-cyan-300'>數學定義：</strong>將向量乘以正實數倍率 <span class='font-mono-code'>k > 0</span>，向量的<strong>方向維持不變</strong>，長度變為原來的 <span class='font-mono-code'>k</span> 倍。</p>",
+            "<p><strong class='text-amber-300'>操作步驟：</strong></p><ol class='list-decimal list-inside space-y-1 text-slate-300'><li>在向量庫中<strong>點選 1 張向量卡片</strong>。</li><li>點擊實驗室中的 <span class='text-amber-300 font-bold'>「長度伸縮 (kv)」</span> 按鈕。</li><li>從展開的倍率選單中選擇<strong>放大（如 2倍）</strong>或<strong>縮小（如 1/2倍、1/3倍）</strong>，確認後即可生成新向量！</li></ol>"
+        ]
+    }
+};
+
+// 2. 音效合成器 (使用 Tone.js 產生清脆科技音效)
+class SoundEngine {
+    constructor() {
+        this.enabled = true;
+        this.synth = null;
+    }
+    init() {
+        if (!this.synth && window.Tone) {
+            this.synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+            }).toDestination();
+            this.synth.volume.value = -10;
+        }
+    }
+    play(note, duration = "16n") {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (Tone.context.state !== 'running') Tone.start();
+            this.synth.triggerAttackRelease(note, duration);
+        } catch (e) {}
+    }
+    playClick() { this.play("C5", "32n"); }
+    playStep() { this.play("E4", "16n"); }
+    playCoin() { this.play(["B5", "E6"], "16n"); }
+    playTransform() { this.play(["D5", "A5"], "8n"); }
+    playWin() {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (Tone.context.state !== 'running') Tone.start();
+            const now = Tone.now();
+            this.synth.triggerAttackRelease("C5", "16n", now);
+            this.synth.triggerAttackRelease("E5", "16n", now + 0.1);
+            this.synth.triggerAttackRelease("G5", "16n", now + 0.2);
+            this.synth.triggerAttackRelease("C6", "8n", now + 0.3);
+        } catch (e) {}
+    }
+    playFail() {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (Tone.context.state !== 'running') Tone.start();
+            const now = Tone.now();
+            this.synth.triggerAttackRelease("E4", "16n", now);
+            this.synth.triggerAttackRelease("C4", "8n", now + 0.15);
+        } catch (e) {}
+    }
+}
+const sfx = new SoundEngine();
+
+// 3. 高中數學幾何與向量運算工具庫
+const MathUtils = {
+    // 計算並格式化向量精確長度 (保留根號或最簡根式)
+    formatMagnitude(dx, dy) {
+        const sq = dx * dx + dy * dy;
+        if (sq === 0) return "0";
+        const root = Math.sqrt(sq);
+        if (Number.isInteger(root)) {
+            return `${root}`;
+        }
+        // 化簡最簡根式 a√b
+        let outside = 1;
+        let inside = sq;
+        for (let i = 2; i * i <= inside; i++) {
+            while (inside % (i * i) === 0) {
+                outside *= i;
+                inside /= (i * i);
+            }
+        }
+        const approx = root.toFixed(2);
+        return outside > 1 ? `${outside}√${inside} (≈${approx})` : `√${inside} (≈${approx})`;
+    },
+
+    // 判斷點 P(px, py) 是否嚴格位於線段 AB 上 (含端點與路徑中間)
+    // 回傳參數 t ∈ [0, 1] 代表在線段上的比例位置，若不在線上則回傳 null
+    pointOnSegment(px, py, ax, ay, bx, by) {
+        const abx = bx - ax;
+        const aby = by - ay;
+        const apx = px - ax;
+        const apy = py - ay;
+
+        // 1. 外積檢查共線性：ab × ap === 0
+        const cross = abx * apy - aby * apx;
+        if (Math.abs(cross) > 1e-6) return null;
+
+        // 2. 內積與長度平方檢查是否落在區間 [0, 1]
+        const lenSq = abx * abx + aby * aby;
+        if (lenSq === 0) {
+            return (Math.abs(apx) < 1e-6 && Math.abs(apy) < 1e-6) ? 0 : null;
+        }
+        const dot = apx * abx + apy * aby;
+        const t = dot / lenSq;
+        if (t >= -1e-6 && t <= 1 + 1e-6) {
+            return Math.max(0, Math.min(1, t));
+        }
+        return null;
+    },
+
+    // 取得一個整數向量的所有合法正倍率，使得縮放後座標仍為整數
+    // 支援所有整數公因數的分數縮小（例如 1/2, 1/3, 2/3, 1/4, 3/4, 1/5...）以及 2倍、3倍放大
+    getValidScaleFactors(dx, dy) {
+        const factors = [];
+        const gcd = (a, b) => b === 0 ? Math.abs(a) : gcd(b, a % b);
+        const g = gcd(Math.abs(dx), Math.abs(dy));
+
+        // 1. 縮小倍率（分子 p < 分母 g，且 p/g 為最簡分數）
+        if (g > 1) {
+            for (let den = 2; den <= g; den++) {
+                if (g % den === 0) {
+                    for (let num = 1; num < den; num++) {
+                        if (gcd(num, den) === 1) {
+                            factors.push({
+                                val: num / den,
+                                label: `${num}/${den}`
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. 放大倍率（例如 1.5 倍若為整數，以及 2 倍、3 倍）
+        if (g % 2 === 0) {
+            factors.push({ val: 1.5, label: "3/2" });
+        }
+        factors.push({ val: 2, label: "2" });
+        factors.push({ val: 3, label: "3" });
+
+        // 依數值大小排序並去重
+        const unique = [];
+        const seen = new Set();
+        factors.sort((a, b) => a.val - b.val).forEach(f => {
+            const key = f.val.toFixed(5);
+            if (!seen.has(key)) {
+                seen.add(key);
+                unique.push(f);
+            }
+        });
+        return unique;
+    }
+};
+
+// 4. 遊戲狀態管理
+const GameState = {
+    currentLevelIdx: 0,
+    showCoords: true,
+    showGhostPath: false, // 預設關閉預定路線，讓學生先自行推算座標與方向
+    isAnimating: false,
+    
+    // 當前關卡動態資料
+    inventory: [],        // 可用向量列表 (包含原始與玩家合成/反向/縮放出的新向量)
+    selectedIds: [],      // 目前在工具庫中被勾選的向量 ID (用於反向、合成、縮放)
+    sequence: [],         // 玩家排入的指令序列
+    failCount: 0,         // 當前關卡連續失敗次數（達 3 次才顯示過關提示）
+    
+    // 機器人即時動畫狀態
+    robotPos: { x: 0, y: 0 },
+    trailSegments: [],    // 已走過的軌跡 [{from, to, color}]
+    collectedCoins: [],   // 已收集的金幣索引
+    
+    // 存檔進度 { levelId: { cleared: bool, highScore: number, stars: number } }
+    progress: {},
+    seenTutorials: {}     // 紀錄已看過的新能力教學
+};
+
+// 將進度壓縮為輕量代碼（格式：RV-<目前關卡索引>-<各關星數與分數編碼>）
+function encodeSaveData() {
+    const parts = [GameState.currentLevelIdx.toString(36)];
+    LEVELS_DATA.forEach(lvl => {
+        const p = GameState.progress[lvl.id];
+        if (p && (p.cleared || p.stars > 0 || p.highScore > 0)) {
+            parts.push(`${lvl.id.toString(36)}.${p.stars}.${Math.round(p.highScore / 10).toString(36)}`);
+        }
+    });
+    return 'RV-' + parts.join('_');
+}
+
+function decodeSaveData(code) {
+    if (!code || typeof code !== 'string') return null;
+    const clean = code.trim();
+    if (!clean.startsWith('RV-')) return null;
+    const tokens = clean.slice(3).split('_');
+    const levelIdx = parseInt(tokens[0], 36);
+    if (isNaN(levelIdx) || levelIdx < 0 || levelIdx >= LEVELS_DATA.length) return null;
+
+    const parsedProgress = {};
+    for (let i = 1; i < tokens.length; i++) {
+        const seg = tokens[i].split('.');
+        if (seg.length === 3) {
+            const id = parseInt(seg[0], 36);
+            const stars = parseInt(seg[1], 10) || 0;
+            const highScore = (parseInt(seg[2], 36) || 0) * 10;
+            if (!isNaN(id)) {
+                parsedProgress[id] = { cleared: stars > 0, stars, highScore };
+            }
+        }
+    }
+    return { currentLevelIdx: levelIdx, progress: parsedProgress };
+}
+
+// 讀取 LocalStorage 與網址 Hash 雙重進度
+function loadProgress() {
+    let loaded = false;
+    try {
+        const saved = localStorage.getItem('robot_vector_save_v2') || localStorage.getItem('robot_vector_save_v1');
+        if (saved) {
+            const data = JSON.parse(saved);
+            if (data.progress) {
+                GameState.progress = data.progress;
+                if (typeof data.currentLevelIdx === 'number') {
+                    GameState.currentLevelIdx = Math.max(0, Math.min(LEVELS_DATA.length - 1, data.currentLevelIdx));
+                }
+                if (data.seenTutorials) GameState.seenTutorials = data.seenTutorials;
+            } else {
+                // 相容舊版 v1 純 progress 物件格式
+                GameState.progress = data;
+                const clearedIds = Object.keys(data).map(Number).filter(id => data[id]?.cleared);
+                if (clearedIds.length > 0) {
+                    const maxClearedId = Math.max(...clearedIds);
+                    GameState.currentLevelIdx = Math.min(LEVELS_DATA.length - 1, maxClearedId);
+                }
+            }
+            loaded = true;
+        }
+    } catch (e) {
+        console.warn("無法讀取 localStorage 存檔", e);
+    }
+
+    // 檢查網址後方是否帶有進度 Hash（例如從書籤或分享連結重新開啟）
+    try {
+        const hash = window.location.hash;
+        if (hash && hash.startsWith('#s=')) {
+            const decoded = decodeSaveData(decodeURIComponent(hash.slice(3)));
+            if (decoded) {
+                // 合併進度，保留較高星數與分數
+                Object.keys(decoded.progress).forEach(id => {
+                    const prev = GameState.progress[id] || { cleared: false, stars: 0, highScore: 0 };
+                    const incoming = decoded.progress[id];
+                    GameState.progress[id] = {
+                        cleared: prev.cleared || incoming.cleared,
+                        stars: Math.max(prev.stars, incoming.stars),
+                        highScore: Math.max(prev.highScore, incoming.highScore)
+                    };
+                });
+                if (!loaded || decoded.currentLevelIdx > GameState.currentLevelIdx) {
+                    GameState.currentLevelIdx = decoded.currentLevelIdx;
+                }
+            }
+        }
+    } catch (e) {}
+}
+
+function saveProgress() {
+    const payload = {
+        currentLevelIdx: GameState.currentLevelIdx,
+        progress: GameState.progress,
+        seenTutorials: GameState.seenTutorials
+    };
+    try {
+        localStorage.setItem('robot_vector_save_v2', JSON.stringify(payload));
+    } catch (e) {
+        console.warn("無法儲存進度至 localStorage", e);
+    }
+    // 同步將壓縮進度寫入網址 Hash，即使在無痕分頁或重新整理也能自動恢復
+    try {
+        const code = encodeSaveData();
+        history.replaceState(null, '', '#s=' + encodeURIComponent(code));
+    } catch (e) {}
+}
+
+// 5. Canvas 座標系渲染引擎
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let viewTransform = { scale: 40, offsetX: 0, offsetY: 0 };
+
+// 針對較舊版本手機瀏覽器（如 iOS 15 以下 Safari）補上 roundRect 相容實作，避免繪製機器人時報錯中斷
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        if (typeof r === 'number') {
+            r = { tl: r, tr: r, br: r, bl: r };
+        } else {
+            r = Object.assign({ tl: 0, tr: 0, br: 0, bl: 0 }, r);
+        }
+        this.beginPath();
+        this.moveTo(x + r.tl, y);
+        this.lineTo(x + w - r.tr, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+        this.lineTo(x + w, y + h - r.br);
+        this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+        this.lineTo(x + r.bl, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+        this.lineTo(x, y + r.tl);
+        this.quadraticCurveTo(x, y, x + r.tl, y);
+        this.closePath();
+        return this;
+    };
+}
+
+function resizeCanvas() {
+    const container = document.getElementById('canvas-container');
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    // 若容器尚未完成排版導致寬高為 0，給予手機安全預設尺寸避免畫布消失
+    const width = rect.width > 0 ? rect.width : (container.clientWidth || 320);
+    const height = rect.height > 0 ? rect.height : (container.clientHeight || 320);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    renderMap();
+}
+
+// 數學座標轉螢幕像素座標
+function toScreenX(x) {
+    return viewTransform.offsetX + x * viewTransform.scale;
+}
+function toScreenY(y) {
+    return viewTransform.offsetY - y * viewTransform.scale;
+}
+
+// 繪製帶有箭頭的向量線段
+function drawVectorArrow(ctx, x1, y1, x2, y2, color, lineWidth = 3, isDashed = false, label = '') {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    if (isDashed) ctx.setLineDash([6, 5]);
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // 繪製實心箭頭頭部
+    ctx.setLineDash([]);
+    const angle = Math.atan2(dy, dx);
+    const headLen = Math.min(13, Math.max(8, len * 0.25));
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+
+    // 若有標籤則繪製在線段中點旁
+    if (label) {
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const lx = midX + nx * 16;
+        const ly = midY + ny * 16;
+
+        ctx.font = 'bold 12px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        const textW = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.roundRect(lx - textW / 2 - 5, ly - 10, textW + 10, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, lx, ly);
+    }
+    ctx.restore();
+}
+
+// 繪製卡通科技感機器人
+function drawRobot(ctx, sx, sy) {
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    // 底部發光光環
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 天線
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, -20);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(0, -21, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 機器人頭部外框
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.roundRect(-14, -13, 28, 24, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // 螢幕臉部
+    ctx.fillStyle = '#0f172a';
+    ctx.roundRect(-10, -9, 20, 14, 4);
+    ctx.fill();
+
+    // 發光雙眼
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(-4.5, -2, 2.5, 0, Math.PI * 2);
+    ctx.arc(4.5, -2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 微笑嘴型
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 1, 3.5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// 主地圖渲染函式
+function renderMap() {
+    try {
+        const level = LEVELS_DATA[GameState.currentLevelIdx];
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const width = canvas.width / dpr;
+        const height = canvas.height / dpr;
+        if (width <= 0 || height <= 0) return;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 計算動態縮放比例，讓網格完美置中並保留邊距
+        const { minX, maxX, minY, maxY } = level.gridRange;
+        const cols = maxX - minX;
+        const rows = maxY - minY;
+        const padding = 42;
+        const scaleX = (width - padding * 2) / cols;
+        const scaleY = (height - padding * 2) / rows;
+        const scale = Math.max(12, Math.min(scaleX, scaleY));
+
+        viewTransform.scale = scale;
+        viewTransform.offsetX = width / 2 - ((minX + maxX) / 2) * scale;
+        viewTransform.offsetY = height / 2 + ((minY + maxY) / 2) * scale;
+
+        // 1. 繪製方格網線
+        ctx.lineWidth = 1;
+        for (let x = minX; x <= maxX; x++) {
+            const sx = toScreenX(x);
+            ctx.strokeStyle = (x === 0) ? 'rgba(148, 163, 184, 0.55)' : 'rgba(51, 65, 85, 0.55)';
+            ctx.lineWidth = (x === 0) ? 2 : 1;
+            ctx.beginPath();
+            ctx.moveTo(sx, toScreenY(maxY));
+            ctx.lineTo(sx, toScreenY(minY));
+            ctx.stroke();
+
+            // X 軸刻度
+            ctx.fillStyle = '#64748b';
+            ctx.font = '11px "JetBrains Mono", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(x, sx, toScreenY(minY) + 6);
+        }
+
+        for (let y = minY; y <= maxY; y++) {
+            const sy = toScreenY(y);
+            ctx.strokeStyle = (y === 0) ? 'rgba(148, 163, 184, 0.55)' : 'rgba(51, 65, 85, 0.55)';
+            ctx.lineWidth = (y === 0) ? 2 : 1;
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(minX), sy);
+            ctx.lineTo(toScreenX(maxX), sy);
+            ctx.stroke();
+
+            // Y 軸刻度
+            ctx.fillStyle = '#64748b';
+            ctx.font = '11px "JetBrains Mono", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(y, toScreenX(minX) - 8, sy);
+        }
+
+        // 繪製座標軸箭頭與 X / Y 標籤
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 12px "JetBrains Mono", sans-serif';
+        if (0 >= minY && 0 <= maxY) {
+            ctx.fillText('x', toScreenX(maxX) + 14, toScreenY(0));
+        }
+        if (0 >= minX && 0 <= maxX) {
+            ctx.fillText('y', toScreenX(0), toScreenY(maxY) - 14);
+        }
+
+        // 2. 繪製起點標記
+        const startSx = toScreenX(level.start.x);
+        const startSy = toScreenY(level.start.y);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(startSx, startSy, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. 繪製綠色傳送門終點
+        const goalSx = toScreenX(level.goal.x);
+        const goalSy = toScreenY(level.goal.y);
+        ctx.save();
+        const goalGrad = ctx.createRadialGradient(goalSx, goalSy, 3, goalSx, goalSy, 20);
+        goalGrad.addColorStop(0, 'rgba(16, 185, 129, 0.85)');
+        goalGrad.addColorStop(0.6, 'rgba(16, 185, 129, 0.3)');
+        goalGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = goalGrad;
+        ctx.beginPath();
+        ctx.arc(goalSx, goalSy, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(goalSx, goalSy, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(goalSx, goalSy, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 4. 繪製金幣
+        level.coins.forEach((coin, idx) => {
+            const collected = GameState.collectedCoins.includes(idx);
+            const cx = toScreenX(coin.x);
+            const cy = toScreenY(coin.y);
+            ctx.save();
+            if (collected) {
+                ctx.globalAlpha = 0.25;
+            }
+            ctx.fillStyle = '#fbbf24';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#78350f';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('$', cx, cy + 0.5);
+            ctx.restore();
+        });
+
+        // 5. 繪製已走過的實體移動軌跡
+        GameState.trailSegments.forEach(seg => {
+            const label = GameState.showCoords ? `(${seg.dx},${seg.dy})` : seg.name;
+            drawVectorArrow(
+                ctx,
+                toScreenX(seg.from.x),
+                toScreenY(seg.from.y),
+                toScreenX(seg.to.x),
+                toScreenY(seg.to.y),
+                seg.color,
+                3.5,
+                false,
+                label
+            );
+        });
+
+        // 6. 若開啟「路徑預覽」且尚未執行，繪製規劃路線虛線
+        if (GameState.showGhostPath && !GameState.isAnimating && GameState.sequence.length > 0) {
+            let curX = level.start.x;
+            let curY = level.start.y;
+            GameState.sequence.forEach((vec, i) => {
+                const nextX = curX + vec.dx;
+                const nextY = curY + vec.dy;
+                const label = GameState.showCoords ? `#${i + 1} (${vec.dx},${vec.dy})` : `#${i + 1} ${vec.name}`;
+                drawVectorArrow(
+                    ctx,
+                    toScreenX(curX),
+                    toScreenY(curY),
+                    toScreenX(nextX),
+                    toScreenY(nextY),
+                    vec.color,
+                    2.5,
+                    true,
+                    label
+                );
+                curX = nextX;
+                curY = nextY;
+            });
+        }
+
+        // 7. 若在向量庫中點選了向量卡片，於機器人當前位置繪製實境幾何預覽與分量虛線框
+        if (!GameState.isAnimating && GameState.selectedIds.length > 0) {
+            const baseX = GameState.robotPos.x;
+            const baseY = GameState.robotPos.y;
+            GameState.selectedIds.forEach(id => {
+                const vec = GameState.inventory.find(v => v.id === id);
+                if (!vec) return;
+                const sx1 = toScreenX(baseX);
+                const sy1 = toScreenY(baseY);
+                const sx2 = toScreenX(baseX + vec.dx);
+                const sy2 = toScreenY(baseY + vec.dy);
+
+                // 水平與鉛直分量虛線輔助框
+                ctx.save();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(sx1, sy1);
+                ctx.lineTo(sx2, sy1);
+                ctx.lineTo(sx2, sy2);
+                ctx.stroke();
+                ctx.restore();
+
+                const previewLabel = GameState.showCoords ? `${vec.name}(${vec.dx},${vec.dy})` : `${vec.name}`;
+                drawVectorArrow(ctx, sx1, sy1, sx2, sy2, vec.color, 3, false, previewLabel);
+            });
+        }
+
+        // 8. 繪製機器人主角
+        drawRobot(ctx, toScreenX(GameState.robotPos.x), toScreenY(GameState.robotPos.y));
+
+        // 更新左下角 HUD 位置文字
+        document.getElementById('hud-pos').textContent = `(${Number(GameState.robotPos.x.toFixed(2))}, ${Number(GameState.robotPos.y.toFixed(2))})`;
+        document.getElementById('hud-goal').textContent = `(${level.goal.x}, ${level.goal.y})`;
+    } catch (err) {
+        console.error('地圖渲染發生錯誤:', err);
+    }
+}
+
+// ============================================================================
+// 6. 關卡載入、UI 渲染與向量運算互動邏輯
+// ============================================================================
+
+function showToast(msg) {
+    const toast = document.getElementById('toast-msg');
+    document.getElementById('toast-text').textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 2400);
+}
+
+function showTutorialModal(key) {
+    const tut = TUTORIALS_DATA[key];
+    if (!tut) return;
+    document.getElementById('tut-title').textContent = tut.title;
+    document.getElementById('tut-icon').innerHTML = `<i class="fa-solid ${tut.icon}"></i>`;
+    document.getElementById('tut-body').innerHTML = tut.steps.join('');
+    document.getElementById('tutorial-modal').classList.remove('hidden');
+}
+
+function updateLabButtons() {
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+    const labPanel = document.getElementById('vector-lab-panel');
+    const mobileTabsBar = document.getElementById('mobile-tabs-bar');
+    const tabBtnLab = document.getElementById('tab-btn-lab');
+    const btnRev = document.getElementById('btn-op-reverse');
+    const btnAdd = document.getElementById('btn-op-add');
+    const btnScale = document.getElementById('btn-op-scale');
+
+    const hasAnyAbility = level.abilities.reverse || level.abilities.add || level.abilities.scale;
+    if (!hasAnyAbility) {
+        labPanel.classList.add('hidden');
+        labPanel.classList.remove('lg:block');
+        if (tabBtnLab) tabBtnLab.classList.add('hidden');
+        if (mobileTabsBar) {
+            mobileTabsBar.classList.remove('grid-cols-3');
+            mobileTabsBar.classList.add('grid-cols-2');
+        }
+        return;
+    }
+
+    // 解鎖實驗室能力時：桌機常駐顯示，手機顯示第 3 個「向量實驗室」獨立分頁避免擠壓向量庫
+    labPanel.classList.add('lg:block');
+    if (tabBtnLab && mobileTabsBar) {
+        tabBtnLab.classList.remove('hidden');
+        mobileTabsBar.classList.remove('grid-cols-2');
+        mobileTabsBar.classList.add('grid-cols-3');
+    }
+
+    btnRev.classList.toggle('hidden', !level.abilities.reverse);
+    btnAdd.classList.toggle('hidden', !level.abilities.add);
+    btnScale.classList.toggle('hidden', !level.abilities.scale);
+
+    const selCount = GameState.selectedIds.length;
+    btnRev.disabled = !(level.abilities.reverse && selCount === 1);
+    btnAdd.disabled = !(level.abilities.add && selCount >= 2);
+    btnScale.disabled = !(level.abilities.scale && selCount === 1);
+
+    const labHint = document.getElementById('lab-hint');
+    if (selCount === 0) {
+        labHint.textContent = "先在向量庫點選向量卡片";
+    } else if (selCount === 1) {
+        labHint.textContent = "已選 1 個向量，可反向或伸縮";
+    } else {
+        labHint.textContent = `已選 ${selCount} 個向量，可執行合成`;
+    }
+}
+
+function updateStatusHUD() {
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+    const saved = GameState.progress[level.id] || { highScore: 0 };
+
+    document.getElementById('ui-high-score').textContent = saved.highScore;
+    document.getElementById('ui-coins-status').textContent = `${GameState.collectedCoins.length} / ${level.coins.length}`;
+    document.getElementById('ui-steps-status').textContent = `${GameState.sequence.length} / ${level.maxSteps}`;
+    document.getElementById('ui-par-steps').textContent = level.parSteps;
+
+    // 同步更新手機版精簡數據膠囊與分頁徽章
+    const mobileCoins = document.getElementById('ui-coins-mobile');
+    const mobileSteps = document.getElementById('ui-steps-mobile');
+    const mobileSeqBadge = document.getElementById('mobile-seq-badge');
+    if (mobileCoins) mobileCoins.textContent = `${GameState.collectedCoins.length}/${level.coins.length}`;
+    if (mobileSteps) mobileSteps.textContent = `${GameState.sequence.length}/${level.maxSteps}`;
+    if (mobileSeqBadge) mobileSeqBadge.textContent = GameState.sequence.length;
+
+    // 預估得分計算
+    const baseScore = 600;
+    const coinScore = GameState.collectedCoins.length * 200;
+    const stepDiff = Math.max(0, GameState.sequence.length - level.parSteps);
+    const stepBonus = Math.max(0, 400 - stepDiff * 100);
+    document.getElementById('ui-current-score').textContent = baseScore + coinScore + stepBonus;
+}
+
+// 繪製向量卡片上的迷你方向縮圖
+function drawMiniVectorIcon(canvasEl, dx, dy, color) {
+    if (!canvasEl) return;
+    const mctx = canvasEl.getContext('2d');
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    mctx.clearRect(0, 0, w, h);
+
+    // 繪製十字參考微格線
+    mctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    mctx.moveTo(w / 2, 2);
+    mctx.lineTo(w / 2, h - 2);
+    mctx.moveTo(2, h / 2);
+    mctx.lineTo(w - 2, h / 2);
+    mctx.stroke();
+
+    const maxComp = Math.max(Math.abs(dx), Math.abs(dy), 1);
+    const scale = (Math.min(w, h) * 0.36) / maxComp;
+    const x1 = w / 2 - (dx * scale) / 2;
+    const y1 = h / 2 + (dy * scale) / 2;
+    const x2 = w / 2 + (dx * scale) / 2;
+    const y2 = h / 2 - (dy * scale) / 2;
+
+    drawVectorArrow(mctx, x1, y1, x2, y2, color, 2.5, false, '');
+}
+
+// 渲染可用向量工具庫卡片
+function renderVectorInventory() {
+    const container = document.getElementById('vector-inventory');
+    if (!container) return;
+    container.innerHTML = '';
+
+    GameState.inventory.forEach(vec => {
+        const isSelected = GameState.selectedIds.includes(vec.id);
+        const card = document.createElement('div');
+        card.className = `vector-card bg-slate-800/90 hover:bg-slate-800 border ${isSelected ? 'selected border-cyan-400' : 'border-slate-700'} rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 cursor-pointer`;
+
+        const magStr = MathUtils.formatMagnitude(vec.dx, vec.dy);
+        const coordText = GameState.showCoords ? `(${vec.dx}, ${vec.dy})` : `長度 ${magStr}`;
+        const subText = GameState.showCoords ? `|${vec.name}| = ${magStr}` : `點選可在地圖預覽`;
+
+        card.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <canvas width="48" height="48" class="mini-vec-canvas w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-950 border border-slate-700/80 shrink-0"></canvas>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-black text-sm" style="color: ${vec.color}">${vec.name}</span>
+                        <span class="font-mono-code text-xs sm:text-sm text-slate-100 font-bold">${coordText}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 font-mono-code leading-tight mt-0.5">${subText}</div>
+                </div>
+            </div>
+            <button type="button" class="btn-add-seq btn-cyber bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl shrink-0">
+                + 加入
+            </button>
+        `;
+
+        // 繪製迷你縮圖
+        const miniCanvas = card.querySelector('.mini-vec-canvas');
+        drawMiniVectorIcon(miniCanvas, vec.dx, vec.dy, vec.color);
+
+        // 點選卡片切換選取狀態（可在座標地圖實境預覽或送入實驗室運算）
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('.btn-add-seq')) return;
+            if (GameState.isAnimating) return;
+            sfx.playClick();
+            const idx = GameState.selectedIds.indexOf(vec.id);
+            if (idx >= 0) {
+                GameState.selectedIds.splice(idx, 1);
+            } else {
+                GameState.selectedIds.push(vec.id);
+            }
+            document.getElementById('scale-drawer').classList.add('hidden');
+            renderVectorInventory();
+            updateLabButtons();
+            renderMap();
+        });
+
+        // 點擊「+ 加入」將此向量排入機器人指令序列
+        card.querySelector('.btn-add-seq').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (GameState.isAnimating) return;
+            const level = LEVELS_DATA[GameState.currentLevelIdx];
+            if (GameState.sequence.length >= level.maxSteps) {
+                showToast(`已達本關指令上限 (${level.maxSteps} 步)！`);
+                return;
+            }
+            sfx.playClick();
+            GameState.sequence.push({ ...vec });
+            renderCommandSequence();
+            updateStatusHUD();
+            renderMap();
+            showToast(`已加入向量 ${vec.name}`);
+        });
+
+        container.appendChild(card);
+    });
+}
+
+// 渲染機器人移動指令序列
+function renderCommandSequence() {
+    const container = document.getElementById('command-sequence');
+    if (!container) return;
+
+    if (GameState.sequence.length === 0) {
+        container.innerHTML = `<div class="text-center text-slate-500 text-xs py-6">尚未加入任何向量指令</div>`;
+        return;
+    }
+
+    container.innerHTML = '';
+    GameState.sequence.forEach((vec, index) => {
+        const dirParts = [];
+        if (vec.dx > 0) dirParts.push(`右${vec.dx}`);
+        if (vec.dx < 0) dirParts.push(`左${Math.abs(vec.dx)}`);
+        if (vec.dy > 0) dirParts.push(`上${vec.dy}`);
+        if (vec.dy < 0) dirParts.push(`下${Math.abs(vec.dy)}`);
+        const dirDesc = dirParts.length > 0 ? dirParts.join('、') : '零向量';
+        const coordLabel = GameState.showCoords ? `(${vec.dx}, ${vec.dy})` : dirDesc;
+
+        const row = document.createElement('div');
+        row.className = 'bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-xs';
+        row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded-md bg-slate-800 text-slate-300 font-mono-code font-bold flex items-center justify-center shrink-0">${index + 1}</span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${vec.color}"></span>
+                <span class="font-bold text-white shrink-0">${vec.name}</span>
+                <span class="font-mono-code text-slate-300 truncate">${coordLabel}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" class="btn-move-up w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30" ${index === 0 ? 'disabled' : ''} title="上移">
+                    <i class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+                <button type="button" class="btn-move-down w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30" ${index === GameState.sequence.length - 1 ? 'disabled' : ''} title="下移">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </button>
+                <button type="button" class="btn-del-step w-6 h-6 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-300" title="刪除">
+                    <i class="fa-solid fa-xmark text-[11px]"></i>
+                </button>
+            </div>
+        `;
+
+        row.querySelector('.btn-move-up').addEventListener('click', () => {
+            if (GameState.isAnimating || index === 0) return;
+            sfx.playClick();
+            [GameState.sequence[index - 1], GameState.sequence[index]] = [GameState.sequence[index], GameState.sequence[index - 1]];
+            renderCommandSequence();
+            renderMap();
+        });
+
+        row.querySelector('.btn-move-down').addEventListener('click', () => {
+            if (GameState.isAnimating || index === GameState.sequence.length - 1) return;
+            sfx.playClick();
+            [GameState.sequence[index + 1], GameState.sequence[index]] = [GameState.sequence[index], GameState.sequence[index + 1]];
+            renderCommandSequence();
+            renderMap();
+        });
+
+        row.querySelector('.btn-del-step').addEventListener('click', () => {
+            if (GameState.isAnimating) return;
+            sfx.playClick();
+            GameState.sequence.splice(index, 1);
+            renderCommandSequence();
+            updateStatusHUD();
+            renderMap();
+        });
+
+        container.appendChild(row);
+    });
+}
+
+// 重置機器人位置與軌跡（保留已排好的指令序列）
+function resetRobotState() {
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+    GameState.isAnimating = false;
+    GameState.robotPos = { x: level.start.x, y: level.start.y };
+    GameState.trailSegments = [];
+    GameState.collectedCoins = [];
+    updateStatusHUD();
+    renderMap();
+}
+
+// 載入指定關卡
+function loadLevel(idx) {
+    GameState.currentLevelIdx = Math.max(0, Math.min(LEVELS_DATA.length - 1, idx));
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+
+    GameState.inventory = level.vectors.map(v => ({ ...v }));
+    GameState.selectedIds = [];
+    GameState.sequence = [];
+    GameState.failCount = 0;
+    saveProgress();
+
+    document.getElementById('ui-stage-badge').textContent = level.stageName;
+    document.getElementById('ui-level-title').textContent = level.title;
+    document.getElementById('ui-level-desc').textContent = level.desc;
+    document.getElementById('scale-drawer').classList.add('hidden');
+
+    resetRobotState();
+    renderVectorInventory();
+    renderCommandSequence();
+    updateLabButtons();
+
+    // 若該關有新解鎖教學且尚未看過，自動彈出教學引導視窗
+    if (level.tutorialKey && !GameState.seenTutorials[level.tutorialKey]) {
+        GameState.seenTutorials[level.tutorialKey] = true;
+        saveProgress();
+        showTutorialModal(level.tutorialKey);
+    }
+}
+
+// 展示向量幾何轉換動畫（反向 / 合成 / 伸縮）
+function playMathOperationAnimation(type, vectors, resultVec, scaleLabel = '') {
+    const modal = document.getElementById('math-anim-modal');
+    const animCanvas = document.getElementById('math-anim-canvas');
+    const actx = animCanvas.getContext('2d');
+    const titleEl = document.getElementById('anim-modal-title');
+    const descEl = document.getElementById('anim-modal-desc');
+
+    modal.classList.remove('hidden');
+    const rect = animCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    animCanvas.width = (rect.width || 360) * dpr;
+    animCanvas.height = (rect.height || 224) * dpr;
+    actx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const w = animCanvas.width / dpr;
+    const h = animCanvas.height / dpr;
+
+    if (type === 'reverse') {
+        const v = vectors[0];
+        titleEl.innerHTML = `<i class="fa-solid fa-arrows-left-right text-indigo-400"></i><span>反向向量幾何轉換</span>`;
+        descEl.textContent = GameState.showCoords
+            ? `原向量 ${v.name} = (${v.dx}, ${v.dy}) 旋轉 180° 後，得到方向完全相反、長度相等的反向量 (${resultVec.dx}, ${resultVec.dy})！`
+            : `原向量 ${v.name} 旋轉 180° 後，得到長度完全相同、方向相反的新向量！`;
+    } else if (type === 'scale') {
+        const v = vectors[0];
+        const origMag = MathUtils.formatMagnitude(v.dx, v.dy);
+        const newMag = MathUtils.formatMagnitude(resultVec.dx, resultVec.dy);
+        titleEl.innerHTML = `<i class="fa-solid fa-up-right-and-down-left-from-center text-amber-400"></i><span>向量係數積幾何伸縮</span>`;
+        descEl.textContent = GameState.showCoords
+            ? `原向量 ${v.name} = (${v.dx}, ${v.dy})（長度 ${origMag}）乘以 ${scaleLabel} 倍後，方向不變，變為 (${resultVec.dx}, ${resultVec.dy})（長度 ${newMag}）！`
+            : `原向量 ${v.name} 乘以正倍率 ${scaleLabel} 倍後，方向維持不變，長度變為原來的 ${scaleLabel} 倍！`;
+    } else {
+        titleEl.innerHTML = `<i class="fa-solid fa-plus text-fuchsia-400"></i><span>向量首尾相接合成</span>`;
+        descEl.textContent = GameState.showCoords
+            ? `將 ${vectors.map(v => v.name).join(' + ')} 首尾相接，總位移等同於直線向量 (${resultVec.dx}, ${resultVec.dy})！`
+            : `將選取的向量依序首尾相接，起點到終點的直線就是合成後的新向量！`;
+    }
+
+    let progress = 0;
+    function stepAnim() {
+        progress = Math.min(1, progress + 0.04);
+        actx.clearRect(0, 0, w, h);
+
+        // 計算所有路徑頂點以自動置中
+        const pts = [{ x: 0, y: 0 }];
+        if (type === 'reverse' || type === 'scale') {
+            pts.push({ x: vectors[0].dx, y: vectors[0].dy });
+            pts.push({ x: resultVec.dx, y: resultVec.dy });
+        } else {
+            let cx = 0, cy = 0;
+            vectors.forEach(v => {
+                cx += v.dx;
+                cy += v.dy;
+                pts.push({ x: cx, y: cy });
+            });
+        }
+        const xs = pts.map(p => p.x);
+        const ys = pts.map(p => p.y);
+        const minX = Math.min(...xs) - 1;
+        const maxX = Math.max(...xs) + 1;
+        const minY = Math.min(...ys) - 1;
+        const maxY = Math.max(...ys) + 1;
+        const sc = Math.min((w - 50) / (maxX - minX), (h - 50) / (maxY - minY), 38);
+        const ox = w / 2 - ((minX + maxX) / 2) * sc;
+        const oy = h / 2 + ((minY + maxY) / 2) * sc;
+        const tx = x => ox + x * sc;
+        const ty = y => oy - y * sc;
+
+        // 繪製微網格
+        actx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+        actx.lineWidth = 1;
+        for (let gx = Math.floor(minX); gx <= Math.ceil(maxX); gx++) {
+            actx.beginPath();
+            actx.moveTo(tx(gx), ty(maxY));
+            actx.lineTo(tx(gx), ty(minY));
+            actx.stroke();
+        }
+        for (let gy = Math.floor(minY); gy <= Math.ceil(maxY); gy++) {
+            actx.beginPath();
+            actx.moveTo(tx(minX), ty(gy));
+            actx.lineTo(tx(maxX), ty(gy));
+            actx.stroke();
+        }
+
+        if (type === 'reverse') {
+            const v = vectors[0];
+            drawVectorArrow(actx, tx(0), ty(0), tx(v.dx), ty(v.dy), v.color, 2.5, true, v.name);
+            const curX = v.dx * (1 - 2 * progress);
+            const curY = v.dy * (1 - 2 * progress);
+            drawVectorArrow(actx, tx(0), ty(0), tx(curX), ty(curY), resultVec.color, 3.5, false, resultVec.name);
+        } else if (type === 'scale') {
+            const v = vectors[0];
+            // 虛線保留原向量作為對照基準
+            drawVectorArrow(actx, tx(0), ty(0), tx(v.dx), ty(v.dy), v.color, 2.5, true, v.name);
+            // 平滑緩動從原向量長度伸縮至目標倍率長度
+            const ease = 1 - Math.pow(1 - progress, 3);
+            const curX = v.dx + (resultVec.dx - v.dx) * ease;
+            const curY = v.dy + (resultVec.dy - v.dy) * ease;
+            drawVectorArrow(actx, tx(0), ty(0), tx(curX), ty(curY), resultVec.color, 3.8, false, resultVec.name);
+        } else {
+            let cx = 0, cy = 0;
+            vectors.forEach(v => {
+                drawVectorArrow(actx, tx(cx), ty(cy), tx(cx + v.dx), ty(cy + v.dy), v.color, 2.5, true, v.name);
+                cx += v.dx;
+                cy += v.dy;
+            });
+            if (progress > 0.35) {
+                const p2 = (progress - 0.35) / 0.65;
+                drawVectorArrow(actx, tx(0), ty(0), tx(resultVec.dx * p2), ty(resultVec.dy * p2), resultVec.color, 4, false, resultVec.name);
+            }
+        }
+
+        if (progress < 1) {
+            requestAnimationFrame(stepAnim);
+        }
+    }
+    requestAnimationFrame(stepAnim);
+
+    const confirmBtn = document.getElementById('btn-confirm-anim');
+    confirmBtn.onclick = () => {
+        modal.classList.add('hidden');
+        GameState.inventory.push(resultVec);
+        GameState.selectedIds = [resultVec.id];
+        renderVectorInventory();
+        updateLabButtons();
+        renderMap();
+        showToast(`已生成新向量 ${resultVec.name}`);
+    };
+}
+
+// 執行機器人移動序列動畫與精確線段碰撞判定
+async function executeSequence() {
+    if (GameState.isAnimating) return;
+    if (GameState.sequence.length === 0) {
+        showToast('請先加入至少一個向量指令！');
+        return;
+    }
+
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+    resetRobotState();
+    GameState.isAnimating = true;
+    document.getElementById('btn-execute').disabled = true;
+
+    let curX = level.start.x;
+    let curY = level.start.y;
+
+    for (let i = 0; i < GameState.sequence.length; i++) {
+        const vec = GameState.sequence[i];
+        const nextX = curX + vec.dx;
+        const nextY = curY + vec.dy;
+
+        sfx.playStep();
+        const duration = 520;
+        const startTime = performance.now();
+
+        await new Promise(resolve => {
+            function animateStep(now) {
+                const t = Math.min(1, (now - startTime) / duration);
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+                GameState.robotPos.x = curX + vec.dx * ease;
+                GameState.robotPos.y = curY + vec.dy * ease;
+
+                // 即時檢查沿途金幣是否被線段經過
+                level.coins.forEach((coin, cIdx) => {
+                    if (!GameState.collectedCoins.includes(cIdx)) {
+                        const segT = MathUtils.pointOnSegment(coin.x, coin.y, curX, curY, nextX, nextY);
+                        if (segT !== null && ease >= segT - 0.03) {
+                            GameState.collectedCoins.push(cIdx);
+                            sfx.playCoin();
+                            updateStatusHUD();
+                        }
+                    }
+                });
+
+                renderMap();
+                if (t < 1) {
+                    requestAnimationFrame(animateStep);
+                } else {
+                    resolve();
+                }
+            }
+            requestAnimationFrame(animateStep);
+        });
+
+        GameState.trailSegments.push({
+            from: { x: curX, y: curY },
+            to: { x: nextX, y: nextY },
+            dx: vec.dx,
+            dy: vec.dy,
+            name: vec.name,
+            color: vec.color
+        });
+        curX = nextX;
+        curY = nextY;
+        GameState.robotPos = { x: curX, y: curY };
+        renderMap();
+    }
+
+    GameState.isAnimating = false;
+    document.getElementById('btn-execute').disabled = false;
+
+    // 判斷是否抵達終點
+    const reachedGoal = Math.hypot(curX - level.goal.x, curY - level.goal.y) < 1e-4;
+    showLevelResult(reachedGoal);
+}
+
+// 顯示關卡結算與教學回饋視窗
+function showLevelResult(success) {
+    const level = LEVELS_DATA[GameState.currentLevelIdx];
+    const modal = document.getElementById('result-modal');
+    const iconBox = document.getElementById('result-icon');
+    const titleEl = document.getElementById('result-title');
+    const subEl = document.getElementById('result-subtitle');
+    const starsEl = document.getElementById('result-stars');
+    const feedbackEl = document.getElementById('res-feedback');
+    const nextBtn = document.getElementById('btn-next-level');
+
+    const coinsGot = GameState.collectedCoins.length;
+    const totalCoins = level.coins.length;
+    const stepsUsed = GameState.sequence.length;
+
+    if (success) {
+        sfx.playWin();
+        GameState.failCount = 0;
+
+        // 計算星級：抵達終點 1 星 + 全收集金幣 1 星 + 達成最佳步數 1 星
+        let stars = 1;
+        if (coinsGot === totalCoins) stars++;
+        if (stepsUsed <= level.parSteps) stars++;
+
+        const baseScore = 600;
+        const coinScore = coinsGot * 200;
+        const stepDiff = Math.max(0, stepsUsed - level.parSteps);
+        const stepBonus = Math.max(0, 400 - stepDiff * 100);
+        const totalScore = baseScore + coinScore + stepBonus;
+
+        const prev = GameState.progress[level.id] || { cleared: false, highScore: 0, stars: 0 };
+        GameState.progress[level.id] = {
+            cleared: true,
+            highScore: Math.max(prev.highScore, totalScore),
+            stars: Math.max(prev.stars, stars)
+        };
+        saveProgress();
+        updateStatusHUD();
+
+        iconBox.className = 'w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center text-3xl shadow-lg bg-emerald-500/20 text-emerald-400 border border-emerald-400/50';
+        iconBox.innerHTML = '<i class="fa-solid fa-trophy"></i>';
+        titleEl.textContent = '任務成功！';
+        subEl.textContent = `機器人精準抵達終點 (${level.goal.x}, ${level.goal.y})`;
+
+        starsEl.innerHTML = [1, 2, 3].map(n =>
+            n <= stars
+                ? '<i class="fa-solid fa-star text-amber-400"></i>'
+                : '<i class="fa-regular fa-star text-slate-600"></i>'
+        ).join('');
+
+        document.getElementById('res-coins').textContent = `${coinsGot} / ${totalCoins}`;
+        document.getElementById('res-steps').textContent = `${stepsUsed} 個 (最佳: ${level.parSteps} 個)`;
+        document.getElementById('res-score').textContent = `${totalScore} 分`;
+
+        const tips = [];
+        tips.push(`你成功抵達終點，並收集了 ${coinsGot}/${totalCoins} 枚金幣！`);
+        if (coinsGot < totalCoins) {
+            tips.push(`試著調整向量順序或合成斜向路徑，把剩下的金幣也一起帶走吧！`);
+        } else if (stepsUsed > level.parSteps) {
+            tips.push(`非常棒！若能將指令精簡至 ${level.parSteps} 步以內，就能拿到滿分 3 顆星喔！`);
+        } else {
+            tips.push(`完美表現！你用最精簡的向量組合達成了三星最高評價！`);
+        }
+        feedbackEl.textContent = tips.join(' ');
+        nextBtn.classList.remove('hidden');
+        nextBtn.innerHTML = GameState.currentLevelIdx === LEVELS_DATA.length - 1
+            ? '完成冒險 <i class="fa-solid fa-crown ml-1"></i>'
+            : '下一關 <i class="fa-solid fa-arrow-right ml-1"></i>';
+    } else {
+        sfx.playFail();
+        GameState.failCount++;
+
+        iconBox.className = 'w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center text-3xl shadow-lg bg-rose-500/20 text-rose-400 border border-rose-400/50';
+        iconBox.innerHTML = '<i class="fa-solid fa-robot"></i>';
+        titleEl.textContent = '尚未抵達終點';
+        subEl.textContent = `機器人最後停留在 (${GameState.robotPos.x}, ${GameState.robotPos.y})`;
+
+        starsEl.innerHTML = '<i class="fa-regular fa-star text-slate-600"></i>'.repeat(3);
+        document.getElementById('res-coins').textContent = `${coinsGot} / ${totalCoins}`;
+        document.getElementById('res-steps').textContent = `${stepsUsed} 個`;
+        document.getElementById('res-score').textContent = '0 分 (需抵達終點)';
+
+        let failMsg = `機器人目前停在 (${GameState.robotPos.x}, ${GameState.robotPos.y})，距離終點 (${level.goal.x}, ${level.goal.y}) 還差 (${level.goal.x - GameState.robotPos.x}, ${level.goal.y - GameState.robotPos.y})。`;
+        if (GameState.failCount >= 3 && level.hint) {
+            failMsg += `\n💡 老師小提示：${level.hint}`;
+        }
+        feedbackEl.textContent = failMsg;
+        nextBtn.classList.add('hidden');
+    }
+
+    modal.classList.remove('hidden');
+}
+
+// 渲染關卡選擇選單
+function renderLevelsModal() {
+    const container = document.getElementById('levels-grid-container');
+    container.innerHTML = '';
+
+    const stages = [1, 2, 3, 4, 5, 6];
+    stages.forEach(st => {
+        const stageLevels = LEVELS_DATA.filter(l => l.stage === st);
+        if (stageLevels.length === 0) return;
+        const section = document.createElement('div');
+        section.innerHTML = `
+            <h3 class="font-bold text-sm text-cyan-300 mb-2.5 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span>${stageLevels[0].stageName}</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 level-cards-grid"></div>
+        `;
+        const grid = section.querySelector('.level-cards-grid');
+
+        stageLevels.forEach(lvl => {
+            const idx = LEVELS_DATA.findIndex(item => item.id === lvl.id);
+            const prog = GameState.progress[lvl.id] || { cleared: false, highScore: 0, stars: 0 };
+            const isCurrent = idx === GameState.currentLevelIdx;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `text-left p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                isCurrent
+                    ? 'bg-cyan-950/60 border-cyan-400 shadow-lg shadow-cyan-500/20'
+                    : prog.cleared
+                        ? 'bg-slate-800/90 border-emerald-500/40 hover:border-emerald-400'
+                        : 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
+            }`;
+
+            const starIcons = [1, 2, 3].map(n =>
+                n <= prog.stars
+                    ? '<i class="fa-solid fa-star text-amber-400 text-xs"></i>'
+                    : '<i class="fa-regular fa-star text-slate-600 text-xs"></i>'
+            ).join('');
+
+            btn.innerHTML = `
+                <div class="flex items-center justify-between w-full">
+                    <span class="font-bold text-xs text-white truncate">${lvl.title}</span>
+                </div>
+                <div class="flex items-center justify-between w-full mt-1">
+                    <div class="flex gap-1">${starIcons}</div>
+                    <span class="font-mono-code text-[11px] text-slate-400">${prog.highScore}分</span>
+                </div>
+            `;
+
+            btn.addEventListener('click', () => {
+                sfx.playClick();
+                document.getElementById('levels-modal').classList.add('hidden');
+                loadLevel(idx);
+            });
+
+            grid.appendChild(btn);
+        });
+
+        container.appendChild(section);
+    });
+}
+
+// 顯示全 24 關通關總結算畫面
+function showGrandFinaleModal() {
+    const modal = document.getElementById('grand-finale-modal');
+    let totalStars = 0;
+    let totalScore = 0;
+    let missingThreeStarCount = 0;
+
+    LEVELS_DATA.forEach(lvl => {
+        const prog = GameState.progress[lvl.id] || { stars: 0, highScore: 0 };
+        totalStars += prog.stars;
+        totalScore += prog.highScore;
+        if (prog.stars < 3) missingThreeStarCount++;
+    });
+
+    const iconEl = document.getElementById('finale-icon');
+    const titleEl = document.getElementById('finale-title');
+    const descEl = document.getElementById('finale-desc');
+    const statsEl = document.getElementById('finale-stats');
+
+    if (missingThreeStarCount === 0) {
+        iconEl.innerHTML = '<i class="fa-solid fa-crown"></i>';
+        titleEl.textContent = `傳奇成就！全 ${LEVELS_DATA.length} 關三星制霸！`;
+        descEl.textContent = `太驚人了！你不僅完成了所有向量挑戰，還用最精簡的步驟收集了全部金幣，獲得滿分 ${LEVELS_DATA.length * 3} 顆星！`;
+    } else {
+        iconEl.innerHTML = '<i class="fa-solid fa-medal"></i>';
+        titleEl.textContent = `恭喜完成全部 ${LEVELS_DATA.length} 個關卡！`;
+        descEl.textContent = `你已經順利抵達最後一關終點！目前尚有 ${missingThreeStarCount} 個關卡未獲得 3 顆星，要不要回到關卡選單再想想更精簡的路線呢？`;
+    }
+
+    statsEl.innerHTML = `
+        <div class="flex justify-between">
+            <span class="text-slate-400">累計獲得星數：</span>
+            <span class="font-bold text-amber-400 font-mono-code">${totalStars} / ${LEVELS_DATA.length * 3} ★</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-slate-400">${LEVELS_DATA.length} 關最高總分：</span>
+            <span class="font-bold text-emerald-400 font-mono-code">${totalScore} 分</span>
+        </div>
+    `;
+
+    modal.classList.remove('hidden');
+}
+
+// 綁定所有介面互動事件
+function bindEvents() {
+    // 教師模式：顯示向量座標開關
+    document.getElementById('toggle-coords').addEventListener('change', (e) => {
+        GameState.showCoords = e.target.checked;
+        renderVectorInventory();
+        renderCommandSequence();
+        renderMap();
+    });
+
+    // 音效開關
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+        sfx.enabled = !sfx.enabled;
+        e.currentTarget.innerHTML = sfx.enabled
+            ? '<i class="fa-solid fa-volume-high text-xs sm:text-sm"></i>'
+            : '<i class="fa-solid fa-volume-xmark text-xs sm:text-sm text-rose-400"></i>';
+        if (sfx.enabled) sfx.playClick();
+    });
+
+    // 全螢幕切換按鈕
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    if (btnFullscreen) {
+        btnFullscreen.addEventListener('click', () => {
+            sfx.playClick();
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {
+                    showToast('目前瀏覽器不支援自動全螢幕，可將網頁加入主畫面獲得全螢幕體驗！');
+                });
+            } else {
+                document.exitFullscreen?.();
+            }
+        });
+    }
+
+    // 手機版 3 分頁切換（向量庫 / 向量實驗室 / 指令序列）
+    const tabTools = document.getElementById('tab-btn-tools');
+    const tabLab = document.getElementById('tab-btn-lab');
+    const tabSeq = document.getElementById('tab-btn-seq');
+    const panelTools = document.getElementById('panel-tools-wrapper');
+    const labPanel = document.getElementById('vector-lab-panel');
+    const invBox = document.getElementById('vector-inventory-box');
+    const panelSeq = document.getElementById('panel-seq-wrapper');
+
+    function setMobileTab(activeTab) {
+        if (!tabTools || !tabSeq) return;
+        const baseInactive = 'py-2 px-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition';
+        tabTools.className = baseInactive;
+        if (tabLab) tabLab.className = tabLab.classList.contains('hidden') ? 'hidden ' + baseInactive : baseInactive;
+        tabSeq.className = baseInactive;
+
+        if (activeTab === 'tools') {
+            tabTools.className = 'py-2 px-2 rounded-lg text-xs font-bold bg-cyan-600 text-white flex items-center justify-center gap-1.5 transition';
+            panelTools.classList.remove('hidden');
+            invBox.classList.remove('hidden');
+            labPanel.classList.add('hidden');
+            panelSeq.classList.add('hidden');
+        } else if (activeTab === 'lab') {
+            tabLab.className = 'py-2 px-2 rounded-lg text-xs font-bold bg-purple-600 text-white flex items-center justify-center gap-1.5 transition';
+            panelTools.classList.remove('hidden');
+            labPanel.classList.remove('hidden');
+            invBox.classList.remove('hidden');
+            panelSeq.classList.add('hidden');
+        } else if (activeTab === 'seq') {
+            tabSeq.className = 'py-2 px-2 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5 transition';
+            panelTools.classList.add('hidden');
+            panelSeq.classList.remove('hidden');
+            panelSeq.classList.add('flex');
+        }
+    }
+
+    if (tabTools && tabSeq) {
+        tabTools.addEventListener('click', () => {
+            sfx.playClick();
+            setMobileTab('tools');
+        });
+        if (tabLab) {
+            tabLab.addEventListener('click', () => {
+                sfx.playClick();
+                setMobileTab('lab');
+            });
+        }
+        tabSeq.addEventListener('click', () => {
+            sfx.playClick();
+            setMobileTab('seq');
+        });
+    }
+
+    // 路徑預覽開關
+    document.getElementById('btn-toggle-ghost').addEventListener('click', (e) => {
+        GameState.showGhostPath = !GameState.showGhostPath;
+        e.currentTarget.innerHTML = GameState.showGhostPath
+            ? '<i class="fa-solid fa-eye text-cyan-400"></i><span>預覽: 開</span>'
+            : '<i class="fa-solid fa-eye-slash text-slate-400"></i><span>預覽: 關</span>';
+        renderMap();
+    });
+
+    // 手機版任務說明展開/收合
+    const btnToggleDesc = document.getElementById('btn-toggle-desc');
+    if (btnToggleDesc) {
+        btnToggleDesc.addEventListener('click', () => {
+            const descEl = document.getElementById('ui-level-desc');
+            descEl.classList.toggle('hidden');
+            setTimeout(resizeCanvas, 50);
+        });
+    }
+
+    // 實驗室：反向向量 (-v)
+    document.getElementById('btn-op-reverse').addEventListener('click', () => {
+        if (GameState.selectedIds.length !== 1) return;
+        const orig = GameState.inventory.find(v => v.id === GameState.selectedIds[0]);
+        if (!orig) return;
+        sfx.playTransform();
+        const revVec = {
+            id: 'vec_' + Date.now(),
+            name: orig.name.startsWith('-') ? orig.name.slice(1) : `-${orig.name}`,
+            dx: -orig.dx,
+            dy: -orig.dy,
+            color: '#818cf8'
+        };
+        playMathOperationAnimation('reverse', [orig], revVec);
+    });
+
+    // 實驗室：向量合成 (u + v)
+    document.getElementById('btn-op-add').addEventListener('click', () => {
+        if (GameState.selectedIds.length < 2) return;
+        const chosen = GameState.selectedIds
+            .map(id => GameState.inventory.find(v => v.id === id))
+            .filter(Boolean);
+        if (chosen.length < 2) return;
+        sfx.playTransform();
+        const sumDx = chosen.reduce((acc, v) => acc + v.dx, 0);
+        const sumDy = chosen.reduce((acc, v) => acc + v.dy, 0);
+        const addVec = {
+            id: 'vec_' + Date.now(),
+            name: chosen.map(v => v.name).join('+'),
+            dx: sumDx,
+            dy: sumDy,
+            color: '#e879f9'
+        };
+        playMathOperationAnimation('add', chosen, addVec);
+    });
+
+    // 實驗室：長度伸縮 (kv)
+    document.getElementById('btn-op-scale').addEventListener('click', () => {
+        if (GameState.selectedIds.length !== 1) return;
+        const orig = GameState.inventory.find(v => v.id === GameState.selectedIds[0]);
+        if (!orig) return;
+        sfx.playClick();
+
+        const drawer = document.getElementById('scale-drawer');
+        const optionsBox = document.getElementById('scale-options');
+        optionsBox.innerHTML = '';
+
+        const factors = MathUtils.getValidScaleFactors(orig.dx, orig.dy);
+        factors.forEach(f => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-cyber bg-amber-900/70 hover:bg-amber-800 border border-amber-600/60 text-amber-200 font-mono-code text-xs font-bold px-2.5 py-1 rounded-lg';
+            btn.textContent = `${f.label} 倍`;
+            btn.addEventListener('click', () => {
+                sfx.playTransform();
+                const newVec = {
+                    id: 'vec_' + Date.now(),
+                    name: `${f.label}(${orig.name})`,
+                    dx: Math.round(orig.dx * f.val),
+                    dy: Math.round(orig.dy * f.val),
+                    color: '#fbbf24'
+                };
+                drawer.classList.add('hidden');
+                playMathOperationAnimation('scale', [orig], newVec, f.label);
+            });
+            optionsBox.appendChild(btn);
+        });
+
+        drawer.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-scale').addEventListener('click', () => {
+        document.getElementById('scale-drawer').classList.add('hidden');
+    });
+
+    // 教學視窗開關
+    document.getElementById('btn-show-tutorial').addEventListener('click', () => {
+        const level = LEVELS_DATA[GameState.currentLevelIdx];
+        const key = level.abilities.scale ? 'scale' : level.abilities.add ? 'add' : 'reverse';
+        showTutorialModal(key);
+    });
+    document.getElementById('btn-close-tutorial').addEventListener('click', () => {
+        document.getElementById('tutorial-modal').classList.add('hidden');
+    });
+
+    // 指令序列清除、重新規劃、執行任務
+    document.getElementById('btn-clear-seq').addEventListener('click', () => {
+        if (GameState.isAnimating) return;
+        sfx.playClick();
+        GameState.sequence = [];
+        resetRobotState();
+        renderCommandSequence();
+    });
+
+    document.getElementById('btn-reset-run').addEventListener('click', () => {
+        if (GameState.isAnimating) return;
+        sfx.playClick();
+        GameState.sequence = [];
+        GameState.selectedIds = [];
+        document.getElementById('scale-drawer').classList.add('hidden');
+        resetRobotState();
+        renderVectorInventory();
+        renderCommandSequence();
+        updateLabButtons();
+        showToast('已重置路線與指令，請重新規劃！');
+    });
+
+    document.getElementById('btn-execute').addEventListener('click', () => {
+        executeSequence();
+    });
+
+    // 結算視窗按鈕
+    document.getElementById('btn-retry-level').addEventListener('click', () => {
+        sfx.playClick();
+        document.getElementById('result-modal').classList.add('hidden');
+        resetRobotState();
+    });
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+        sfx.playClick();
+        document.getElementById('result-modal').classList.add('hidden');
+        if (GameState.currentLevelIdx < LEVELS_DATA.length - 1) {
+            loadLevel(GameState.currentLevelIdx + 1);
+        } else {
+            showGrandFinaleModal();
+        }
+    });
+
+    // 關卡選單按鈕
+    document.getElementById('btn-open-levels').addEventListener('click', () => {
+        sfx.playClick();
+        renderLevelsModal();
+        document.getElementById('levels-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-levels').addEventListener('click', () => {
+        document.getElementById('levels-modal').classList.add('hidden');
+    });
+
+    // 進度備份與還原 Modal 控制
+    const backupModal = document.getElementById('backup-modal');
+    const backupInput = document.getElementById('input-backup-code');
+    const restoreInput = document.getElementById('input-restore-code');
+
+    document.getElementById('btn-backup').addEventListener('click', () => {
+        sfx.playClick();
+        backupInput.value = encodeSaveData();
+        restoreInput.value = '';
+        backupModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-backup').addEventListener('click', () => {
+        backupModal.classList.add('hidden');
+    });
+
+    document.getElementById('btn-copy-backup').addEventListener('click', () => {
+        sfx.playClick();
+        backupInput.select();
+        backupInput.setSelectionRange(0, 99999);
+        try {
+            document.execCommand('copy');
+            showToast('已複製進度代碼！可貼在記事本或訊息保存');
+        } catch (err) {
+            showToast('請長按上方代碼框手動全選複製');
+        }
+    });
+
+    document.getElementById('btn-apply-restore').addEventListener('click', () => {
+        const decoded = decodeSaveData(restoreInput.value);
+        if (!decoded) {
+            showToast('代碼格式不正確，請確認是否完整貼上 RV- 開頭代碼');
+            return;
+        }
+        sfx.playWin();
+        GameState.progress = decoded.progress;
+        GameState.currentLevelIdx = decoded.currentLevelIdx;
+        saveProgress();
+        backupModal.classList.add('hidden');
+        loadLevel(GameState.currentLevelIdx);
+        showToast(`已成功還原進度至第 ${GameState.currentLevelIdx + 1} 關！`);
+    });
+
+    // 全破總結算視窗按鈕
+    document.getElementById('btn-finale-levels').addEventListener('click', () => {
+        document.getElementById('grand-finale-modal').classList.add('hidden');
+        renderLevelsModal();
+        document.getElementById('levels-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-finale-close').addEventListener('click', () => {
+        document.getElementById('grand-finale-modal').classList.add('hidden');
+    });
+
+    // 視窗尺寸變化與容器 ResizeObserver 自適應重繪
+    window.addEventListener('resize', resizeCanvas);
+    if (typeof ResizeObserver !== 'undefined') {
+        const container = document.getElementById('canvas-container');
+        if (container) {
+            const ro = new ResizeObserver(() => resizeCanvas());
+            ro.observe(container);
+        }
+    }
+}
+
+// 啟動遊戲初始化
+function initGame() {
+    loadProgress();
+    bindEvents();
+    loadLevel(GameState.currentLevelIdx);
+    requestAnimationFrame(resizeCanvas);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGame);
+} else {
+    initGame();
+}
+window.addEventListener('load', resizeCanvas);
+</script>
+</body>
+</html>
